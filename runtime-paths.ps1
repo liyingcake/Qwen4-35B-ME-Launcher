@@ -6,6 +6,8 @@ $script:QwenRoot = $PSScriptRoot
 $script:ModelsRoot = Split-Path -Parent $PSScriptRoot
 $script:AiRoot = if ($env:QWEN_AI_ROOT) {
   [IO.Path]::GetFullPath($env:QWEN_AI_ROOT)
+} elseif ((Split-Path -Leaf $ModelsRoot) -ieq 'Models') {
+  Split-Path -Parent $ModelsRoot
 } else {
   Split-Path -Parent $ModelsRoot
 }

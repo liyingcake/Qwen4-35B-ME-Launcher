@@ -70,6 +70,7 @@ Strata 仍要求对应的 CUDA/引擎包，模型文件本身也必须完整复�
 - `memoryProfile`
 - `basaltExpertCache`
 - `strataExpertCache`
+- `engine`（Basalt 高级参数覆盖）
 - `loraIds`
 
 浏览器还会在 localStorage 保存尚未应用的草稿。启动器恢复后端时使用

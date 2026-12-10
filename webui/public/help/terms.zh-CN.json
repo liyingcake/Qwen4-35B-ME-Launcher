@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "sourceLabels": { "doc": "官方文档", "exp": "使用经验", "guess": "推测" },
+  "terms": {
+    "ram-reserve-mib": {
+      "title": "ram-reserve-mib · 运行预留内存剩余",
+      "body": "启动时先给系统留出的物理内存，单位 MiB，默认 2048。{expert-tier} 只能使用「空闲内存 − 该预留 − 引擎自身缓冲」的部分，所以这个值越小、留给 {expert} 的比例就越大。设 0 会关掉 {ram-guard}，不推荐。相关：{resident-budget-gib}、{memory-floor}。",
+      "source": "doc"
+    },
+    "resident-budget-gib": {
+      "title": "resident-budget-gib · 内存专家预算",
+      "body": "最多把多少 GiB 的 {expert} 放进系统内存，按访问热度挑选，单位 GiB。留空表示 auto，由引擎按 {memory-floor} 自行计算。设得比可用内存大时启动会警告并降级，把放不下的专家退到 {ssd-tier}。",
+      "source": "doc"
+    },
+    "expert-cache": {
+      "title": "expert-cache · 显存专家槽",
+      "body": "常驻显存的 {expert} 块数量。auto 表示「权重、会话、{vram-reserve-mib} 之后剩多少就放多少」；填具体数字则精确执行——装不下直接拒绝启动，绝不悄悄裁剪。调整它对 {decode} 速度影响最大。",
+      "source": "doc"
+    },
+    "vram-reserve-mib": {
+      "title": "vram-reserve-mib · 显存预留",
+      "body": "主显卡上留作计算图、临时缓冲和输出头的显存，单位 MiB。Windows 下低于 256 会被抬到 256，否则驱动会把显存换页导致卡顿。调小可以多放几个 {expert-cache} 槽，但太小会 OOM。",
+      "source": "doc"
+    },
+    "kv-resident": {
+      "title": "kv-resident · KV 常驻量",
+      "body": "有多少个 KV cell 常驻显存，其余的放在 {pinned-ram} 里按需读取，单位 cells。0 表示全放显存。Qwen4 每个 {slot} 各自流式读取自己的 K/V，所以设小能显著省显存、但 {decode} 会变慢。",
+      "source": "doc"
+    },
+    "kv": {
+      "title": "kv · KV 缓存精度",
+      "body": "键值缓存的存储格式，决定 {kv-cache} 的显存占用与精度。int8 约为 fp16 的一半；{nvfp4} 再省一半；{k8v4} 每 cell 816 字节（int8 为 1056）。Qwen4 推荐 int8；{quantization} 越低越省但可能损失长文质量。",
+      "source": "doc"
+    },
+    "prompt-cache": {
+      "title": "prompt-cache · 对话检查点数量",
+      "body": "一段对话保留几个检查点，每个约 118 MB（Flash-Next 实测值）。0 表示每次都从提示开头重读。检查点让追问同一段长文时跳过重复的 {prefill}，代价是内存。",
+      "source": "doc"
+    },
+    "checkpoint-pool-mib": {
+      "title": "checkpoint-pool-mib · 检查点内存池",
+      "body": "所有 {slot} 的 {checkpoint} 共享的页锁定内存池，上限单位 MiB，启动时就占住。超过上限时最久未用的检查点被淘汰；设得太小（不足两个检查点）会直接关闭检查点功能。",
+      "source": "doc"
+    },
+    "ple-io": {
+      "title": "ple-io · n-gram 表读取方式",
+      "body": "direct（默认）从 SSD 按 4 KiB 读 {ngram-table} 的行，不占内存；ram 把整表锁进内存，读得更快但吃内存。Qwen4 的 BF16 表约 38 GB，32 GB 内存机器通常只能用 direct；内存充足时才优先 ram。机械硬盘则相反，必须用 ram。",
+      "source": "exp"
+    },
+    "ple-inflight": {
+      "title": "ple-inflight · SSD 并发读",
+      "body": "使用 {ple-io} direct 时允许同时在飞的 SSD 读请求数，默认 256。调高能更好掩盖 SSD 延迟，但会占用更多内存和队列；本机设 64。",
+      "source": "doc"
+    },
+    "ple-row-cache": {
+      "title": "ple-row-cache · n-gram 行缓存",
+      "body": "已经取回的 {ngram-table} 行有多少条可缓存，每行约 90 字节，0 表示关闭。本机 262144 行约 22.5 MiB，用来减少重复读盘。",
+      "source": "doc"
+    },
+    "conversation-cache-mib": {
+      "title": "conversation-cache-mib · 挂起对话内存预算",
+      "body": "把暂时不用的对话整段挂在内存里所能用的预算，单位 MiB，0 表示关闭。它不计入空闲 {slot} 自身占用的部分。内存紧张时按 {eviction} 淘汰。",
+      "source": "doc"
+    },
+    "conversation-cache-disk-mib": {
+      "title": "conversation-cache-disk-mib · 挂起对话磁盘预算",
+      "body": "把挂起对话溢写到磁盘的容量预算，单位 MiB，0 表示关闭。配合 {ram-guard}：内存低于 {ram-reserve-mib} 时，引擎优先把对话挪到磁盘而不是直接丢弃。",
+      "source": "doc"
+    },
+    "conversation-cache-disk-queue-mib": {
+      "title": "conversation-cache-disk-queue-mib · 写盘队列内存上限",
+      "body": "正在写往磁盘的对话最多同时占多少内存，默认 4096 MiB。单段对话如果比这个还大就不会被存盘。",
+      "source": "doc"
+    },
+    "stall-seconds": {
+      "title": "stall-seconds · 卡死判定秒数",
+      "body": "一个正在服务的请求心跳（一个 token、一个提示分块、一个验证窗口）停多久就判定引擎卡死并重启它，默认 60 秒，0 表示永不。专家从 SSD 读取时单层可能比一个解码步更慢，所以要调高；本机用 180。",
+      "source": "doc"
+    },
+    "spec": {
+      "title": "spec · 投机验证窗口",
+      "body": "{speculation} 每个窗口最多验证多少个 token，默认 8。0 或 1 表示关闭投机解码。窗口越大潜在加速越多，但被拒绝的草稿也会浪费算力，需要配合 {drafter}。",
+      "source": "doc"
+    },
+    "drafter": {
+      "title": "drafter · 草稿器选择",
+      "body": "用哪个模型来猜下一个 token：{dflash2} 是块状草稿器，{mtp} 是模型自带的多 token 预测头。单卡默认 dflash2，多卡默认 mtp；层切分模式下 dflash2 不可用。",
+      "source": "doc"
+    },
+    "fit-max-tokens": {
+      "title": "fit-max-tokens · 超长提示自动裁剪",
+      "body": "开启后，当提示加上最大输出超过 {context} 时，引擎会自动缩短提示以塞进窗口。关闭（默认）时则直接报错、绝不截断——这能避免你毫无察觉地丢掉内容。",
+      "source": "doc"
+    },
+    "min-free-vram-mib": {
+      "title": "min-free-vram-mib · 加载前最低空闲显存",
+      "body": "只有在显存剩余不少于这个值（MiB）时才加载模型，用来避免和其它显存占用（浏览器、游戏、桌面合成器）抢到 OOM。",
+      "source": "doc"
+    },
+    "max-running": {
+      "title": "max-running · 并行槽数",
+      "body": "同时能跑几个请求，也就是几个 {slot}。每多一个槽，{kv-cache} 和部分运行时缓冲都要多一份，是本机最容易触发 OOM 的参数。Qwen4 上限 64，本机建议 1–2。",
+      "source": "exp"
+    },
+    "max-context": {
+      "title": "max-context · 上下文长度",
+      "body": "每个 {slot} 能看到的最长 token 数，默认 8192，Qwen4 最高 1,048,576。{kv-cache} 会随它线性增长：本机 128K 时约 0.4 GiB，512K 约 1.6 GiB（int8）。",
+      "source": "exp"
+    },
+    "vision": {
+      "title": "vision · 视觉编码位置",
+      "body": "图片编码器放在哪里：off 关闭；dynamic 在编码时临时借用 {expert-cache} 的槽，不常驻显存；cpu 完全用 CPU（慢但不占显存）；也可以指定某个 GPU 编号。本机选 cpu 是为了省显存。",
+      "source": "exp"
+    },
+    "mtp": {
+      "title": "mtp · 多 Token 预测头",
+      "body": "模型自带的 {mtp} 草稿头，用来做 {speculation}。on 时强制启用，off 时连投机窗口一起关闭，auto 交给引擎判断。它在文件里只占约 0.49 GB，但需要额外的 KV 空间。",
+      "source": "doc"
+    },
+    "reasoning-budget": {
+      "title": "思考预算（reasoning budget）",
+      "body": "允许模型在给出答案前最多「想」多少 token。到了预算它会收束思考开始回答。实测：low/medium 在小任务上思考几十到一两百 token，只有 max 会真的把 32K 预算跑满。",
+      "source": "exp"
+    },
+    "reasoning-effort": {
+      "title": "推理档位（reasoning effort）",
+      "body": "给模型的思考强度提示，取值 off / low / medium / high / xhigh / max。它不是硬限制，而是和{reasoning-budget}配合的风格提示：实测 low 会认真列提纲，xhigh 反而可能几乎不思考。",
+      "source": "exp"
+    },
+    "moe": {
+      "title": "MoE · 混合专家",
+      "body": "Mixture of Experts：每层有多个独立的前馈「专家」网络，每个 token 只激活其中少数几个（Qwen4 是 256 选 8）。这样总参数量很大但每 token 计算量很小，代价是权重需要占大量内存。",
+      "source": "doc"
+    },
+    "expert": {
+      "title": "专家（expert）",
+      "body": "{moe} 里的单个前馈子网络。Qwen4 每层 256 个路由专家加 1 个共享专家。它们数量多、体积大，是整个内存规划的主角：能进显存就快，进内存次之，落到 {ssd-tier} 最慢。",
+      "source": "doc"
+    },
+    "expert-tier": {
+      "title": "专家层（expert tier）",
+      "body": "引擎给专家划分的存储层级：显存（{expert-cache}）、页锁定内存（{pinned-ram}）、最后是 {ssd-tier}。启动时会打印每一层实际放了多少 GiB。",
+      "source": "doc"
+    },
+    "kv-cache": {
+      "title": "KV 缓存",
+      "body": "注意力机制保存历史 token 的 Key/Value 以便复用，避免每步重算。它是长上下文的主要内存开销，{kv} 的格式和 {kv-resident} 的驻留策略都作用在它上面。",
+      "source": "doc"
+    },
+    "ngram-table": {
+      "title": "n-gram 表（PLE）",
+      "body": "Qwen4 特有的一张 20.5B 参数的查表嵌入，按最近三个 token 哈希取行加到某一层。它不是矩阵乘法，所以可以放在 SSD 上按需读，不需要进显存；{ple-io} 决定读法。",
+      "source": "doc"
+    },
+    "pinned-ram": {
+      "title": "页锁定内存（pinned RAM）",
+      "body": "被锁定、不会被操作系统换页到磁盘的内存，DMA 传输更快更稳。{kv-resident} 溢出部分、部分专家和检查点会用它。锁定过多会让系统可用内存变少。",
+      "source": "doc"
+    },
+    "mmap": {
+      "title": "mmap · 内存映射",
+      "body": "把文件映射进地址空间而不真正读入内存，访问到哪页才加载哪页。它让大文件不必整份进内存，但首次访问会触发缺页、速度慢；本机权重就是以 mmap 方式加载的。",
+      "source": "doc"
+    },
+    "ssd-tier": {
+      "title": "SSD 层",
+      "body": "显存和内存都放不下的 {expert} 会被留在磁盘上，用时再读。这是最慢的一层，每次读取都是毫秒级。启动日志会警告「N experts on SSD」，统计页会把专家标题变琥珀色。",
+      "source": "doc"
+    },
+    "memory-floor": {
+      "title": "内存地板（memory floor）",
+      "body": "引擎为了保证系统不死机而强制保留的下限：显存至少留 256 MiB（Windows），内存按 {ram-reserve-mib}，磁盘层再额外高 1 GiB。任何会让剩余低于地板的设置都会被拒绝并给出最大安全值。",
+      "source": "doc"
+    },
+    "ram-guard": {
+      "title": "内存守卫（RAM guard）",
+      "body": "服务运行中持续监控可用内存。低于 {ram-reserve-mib} 时，它会挂起对话到磁盘或丢弃，请求最多等 30 秒；持续偏低时新请求不再等待。{ram-reserve-mib} 设 0 可关闭它。",
+      "source": "doc"
+    },
+    "prefill": {
+      "title": "预填充（prefill）",
+      "body": "处理提示词、建立 KV 的第 0 步，速度以 tok/s 计。它随上下文长度显著变慢；8 GB 小显存档实测 12 万 token 约 4.6K tok/s，79 万 token 约 624 tok/s。",
+      "source": "exp"
+    },
+    "decode": {
+      "title": "解码（decode）",
+      "body": "逐 token 生成阶段，速度以 tok/s 计。它通常比 {prefill} 慢一两个数量级，并且受 {expert-cache} 命中率和 {kv-resident} 影响明显。",
+      "source": "doc"
+    },
+    "speculation": {
+      "title": "投机解码（speculation）",
+      "body": "先用小模型或草稿头猜几个 token，再用主模型一次性验证，接受的部分直接采纳。输出与普通解码一致（贪心时逐位相同），但能显著提速。8 GB Basalt 档实测 dflash2 可从约 39 提升到 53–75 tok/s。",
+      "source": "exp"
+    },
+    "dflash2": {
+      "title": "DFlash 2",
+      "body": "RadixArk 训练的块状草稿器，一次可以猜 7 个 token，随权重打包在 .basalt 文件里。它比 {mtp} 更适合单卡；层切分时不可用。",
+      "source": "doc"
+    },
+    "quantization": {
+      "title": "量化（quantization）",
+      "body": "把权重从 16 位浮点压成更低比特（4 位、8 位等）以节省内存和带宽，代价是精度损失。本机 NVFP4 包的路由专家是 4.5 位、稠密层 8 位。",
+      "source": "doc"
+    },
+    "nvfp4": {
+      "title": "NVFP4",
+      "body": "NVIDIA 的 4 位浮点格式（E2M1 码 + 每 16 个值一个 E4M3 缩放）。在 {kv} 里用它，显存约为 int8 的一半；但只有完全驻留时才能共享窗口，和 {kv-resident} 组合有额外限制。",
+      "source": "doc"
+    },
+    "k8v4": {
+      "title": "K8V4",
+      "body": "K 用 int8、V 用旋转后的 4 位，每 cell 816 字节（int8 是 1056）。省显存，但不兼容 {kv-resident}，所以本机的流式 KV 方案用不了它。",
+      "source": "doc"
+    },
+    "q4-0": {
+      "title": "Q4_0",
+      "body": "旋转后的 4 位整数量化，比 int8 省一半显存。精度损失比 {nvfp4} 略大，窗口共享的限制也更严格。",
+      "source": "guess",
+      "confidence": "中"
+    },
+    "int8": {
+      "title": "int8",
+      "body": "8 位整数，Qwen4 推荐的 KV 格式：显存约为 fp16 的一半，实测长文质量稳定。本机所有档位都用它。",
+      "source": "doc"
+    },
+    "slot": {
+      "title": "槽（slot）",
+      "body": "一个独立的对话通道，拥有自己的 {kv-cache} 和状态。数量由 {max-running} 决定，每个槽都要一份 KV，所以并行和显存直接冲突。",
+      "source": "doc"
+    },
+    "context": {
+      "title": "上下文（context）",
+      "body": "一次对话能容纳的 token 总数，提示加输出都算在内。超过 {max-context} 会直接报错（除非开启 {fit-max-tokens}），不会自动截断。",
+      "source": "doc"
+    },
+    "vram": {
+      "title": "VRAM · 显存",
+      "body": "显卡上的专用内存。桌面合成器、浏览器和游戏会先占掉一部分，所以可用量通常比标称少 0.5–2 GiB。{expert-cache}、{kv-cache}、{vram-reserve-mib} 都在这里竞争；固定槽数装不下时，优先改用 auto 或降低槽数。",
+      "source": "exp"
+    },
+    "checkpoint": {
+      "title": "检查点（checkpoint）",
+      "body": "对话进行到某一位置时保存的 KV 快照，用来在后续追问时跳过重复的 {prefill}。数量由 {prompt-cache} 控制，内存由 {checkpoint-pool-mib} 分配。",
+      "source": "doc"
+    },
+    "eviction": {
+      "title": "淘汰策略（eviction）",
+      "body": "内存不够时先扔掉哪段挂起对话：lru 按最久未使用，value 按「保留它节省的读盘量 / 占用 MiB」性价比。默认 lru。",
+      "source": "doc"
+    },
+    "batch-window": {
+      "title": "批处理窗口（window）",
+      "body": "引擎把若干 token 或验证候选打包成一次 GPU 计算的最小单位。{spec} 的大小就是一个窗口能验证的 token 数。",
+      "source": "guess",
+      "confidence": "中"
+    }
+  }
+}

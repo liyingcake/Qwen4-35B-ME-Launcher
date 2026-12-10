@@ -5,6 +5,9 @@
 新电脑从零构建、安装包地址、运行库、依赖链与支持入口见
 [QUICK-BUILD.md](./QUICK-BUILD.md)。
 
+小显存分支的功能审阅、已采纳项与未合并项见
+[BRANCH-REVIEW.md](./BRANCH-REVIEW.md)。
+
 ## 结论
 
 本机实测首选为 `ISTA-DASLab` GSQ-RCO `IQ3_XXS` 通过 Strata 运行，
@@ -99,7 +102,7 @@ K8V4 或其他 KV 格式，并启停服务、查看日志和 GPU 遥测。
 
 另有 **Basalt · 8G 显存 / 32G 内存** 预设，复用已有
 `Qwen4-35B-A3B-NVFP4.basalt`，不下载新权重。默认 128K、1 并行、
-1024 个 GPU 专家槽、int8 KV + `kv-resident 20480`、PLE 直接读 SSD、
+GPU 专家缓存 auto、int8 KV + `kv-resident 20480`、PLE 直接读 SSD、
 CPU 视觉并关闭推测解码。本机实测启动后显存约 6.8 GiB，短请求后约
 7.1 GiB，低于 8 GiB。
 
@@ -108,6 +111,12 @@ WebUI 的“Basalt GPU 专家槽”可以在 0–10240 之间调整，其中 0 �
 `--expert-cache N`。Strata 的“GPU 专家预算”会传给
 `--set expert-cache=N`，实际槽数由权重和引擎换算；本机 IQ3_XXS
 实测输入 512 得到 586 个实际槽。
+
+WebUI 还有 **ISTA · 8G 显存 / 32G 内存** 预设，使用 llama.cpp 的
+`--cpu-moe`，将路由专家留在内存，128K、1 并行、CPU 视觉。
+
+下划线帮助、参数预设和高级调参来自 `Qwen4小显存改分支`，审阅记录见
+[BRANCH-REVIEW.md](./BRANCH-REVIEW.md)。
 
 启动器路径、目录迁移和参数继承规则见
 [LAUNCHER.md](./LAUNCHER.md)。

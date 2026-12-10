@@ -8,7 +8,7 @@ param(
   [int]$Port = 8889,
   [int]$Context = 131072,
   [int]$Parallel = 1,
-  [int]$ExpertCache = 1024,
+  [string]$ExpertCache = 'auto',
   [int]$ResidentBudgetGiB = 18,
   [int]$VramReserveMiB = 768,
   [int]$RamReserveMiB = 4096
@@ -38,7 +38,7 @@ $basaltArgs = @(
   '--max-context', "$Context",
   '--kv', 'int8',
   '--kv-resident', '20480',
-  '--expert-cache', "$ExpertCache",
+  '--expert-cache', $ExpertCache,
   '--resident-experts',
   '--resident-budget-gib', "$ResidentBudgetGiB",
   '--vram-reserve-mib', "$VramReserveMiB",

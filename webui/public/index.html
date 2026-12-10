@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Qwen4 Control</title>
+  <link rel="stylesheet" href="/help/help.css">
   <style>
     :root {
       color-scheme: dark;
@@ -68,6 +69,9 @@
     .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 20px 0; }
     .panel-title { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #cfe0e8; }
     .panel-sub { color: var(--muted); font-size: 12px; }
+    .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; cursor: pointer; user-select: none; white-space: nowrap; }
+    .toggle input { accent-color: var(--cyan); cursor: pointer; }
+    .toggle:hover { color: #cfe0e8; }
     .panel-body { padding: 16px 20px 20px; }
     .model-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .model-card {
@@ -91,6 +95,10 @@
     .model-sub { margin-top: 9px; color: #b9ccd6; font-size: 12px; line-height: 1.5; }
     .model-detail { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
     .profiles { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .btn.small { padding: 6px 10px; font-size: 11px; }
+    .profile.user { border-style: dashed; }
+    .profile.user .preset-del { margin-left: auto; color: #ef8f8f; font-size: 10px; cursor: pointer; }
     .profile {
       border: 1px solid var(--line); border-radius: 12px; color: var(--text);
       background: #0b1720; padding: 10px 12px; text-align: left;
@@ -101,6 +109,14 @@
     .section-gap { margin-top: 18px; }
     .label { display: block; color: #c8dbe4; font-size: 12px; margin-bottom: 9px; font-weight: 600; }
     .hint { color: var(--muted); font-size: 11px; margin-top: 7px; line-height: 1.5; }
+    .advanced { margin-top: 16px; }
+    .advanced-hint { margin-bottom: 10px; }
+    .adv-group { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #0b1720; }
+    .adv-group > summary { cursor: pointer; font-size: 12px; color: #cfe0e8; letter-spacing: .05em; }
+    .adv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 10px; }
+    .adv-field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .adv-field input, .adv-field select { width: 100%; padding: 7px 8px; font-size: 12px; }
+    .adv-note { font-size: 10px; color: #6f8896; margin-top: 3px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       border: 1px solid var(--line); color: #bfd1da; background: #0b1720;
@@ -271,8 +287,17 @@
           <div class="panel-head">
             <div class="panel-title">快速方案</div>
             <div class="panel-sub">一套动作切换运行时与 LoRA</div>
+            <label class="toggle" title="隐藏未安装的权重与方案">
+              <input type="checkbox" id="only-available">
+              <span>只显示可用</span>
+            </label>
           </div>
           <div class="panel-body">
+            <div class="preset-bar">
+              <button id="save-preset" class="btn ghost small">保存当前参数为预设</button>
+              <span id="preset-hint" class="hint"></span>
+            </div>
+            <div id="user-presets" class="profiles"></div>
             <div id="profiles" class="profiles"></div>
           </div>
         </section>
@@ -291,9 +316,13 @@
           <div class="panel-head">
             <div class="panel-title">运行参数</div>
             <div class="panel-sub">修改运行中的参数需重启</div>
+            <label class="toggle" title="显示显存、内存、磁盘和吞吐的逐项开关">
+              <input type="checkbox" id="advanced-toggle">
+              <span>高级调参</span>
+            </label>
           </div>
           <div class="panel-body">
-            <label class="label">上下文档位</label>
+            <label class="label"><span class="term" data-term="context">上下文档位</span></label>
             <div id="contexts" class="chips"></div>
             <div id="context-detail" class="hint"></div>
 
@@ -306,31 +335,36 @@
                 </select>
               </div>
               <div class="field">
-                <label class="label" for="parallel">并行请求</label>
+                <label class="label" for="parallel"><span class="term" data-term="max-running">并行请求</span></label>
                 <input id="parallel" type="number" min="1" max="16" value="2">
               </div>
               <div class="field">
-                <label class="label" for="kv">KV 缓存</label>
+                <label class="label" for="kv"><span class="term" data-term="kv">KV 缓存</span></label>
                 <select id="kv">
                   <option value="k8v4">K8V4 · K int8 / V 4-bit</option>
-                  <option value="int8">K8V8 · K/V int8</option>
+                  <option value="int8">K8V8 · K/V int8（推荐）</option>
+                  <option value="nvfp4">NVFP4 · Basalt 4-bit</option>
+                  <option value="q4_0">Q4_0 · 旋转 4-bit（Basalt）</option>
+                  <option value="k8v5">K8V5 · K int8 / V 5-bit（实验）</option>
                   <option value="fp16">F16 · 最高质量</option>
                 </select>
               </div>
               <div class="field">
-                <label class="label" for="reasoning">推理档位</label>
+                <label class="label" for="reasoning"><span class="term" data-term="reasoning-effort">推理档位</span></label>
                 <select id="reasoning">
-                  <option value="high">High</option>
-                  <option value="xhigh">XHigh</option>
-                  <option value="low">Low</option>
-                  <option value="off">Off</option>
+                  <option value="max">Max（64K 思考预算）</option>
+                  <option value="xhigh">XHigh（64K）</option>
+                  <option value="high">High（64K）</option>
+                  <option value="medium">Medium（32K）</option>
+                  <option value="low">Low（16K）</option>
+                  <option value="off">Off（不思考）</option>
                 </select>
               </div>
             </div>
 
             <div class="control-grid section-gap">
               <div class="field">
-                <label class="label" for="mtp">MTP 草稿</label>
+                <label class="label" for="mtp"><span class="term" data-term="mtp">MTP 草稿</span></label>
                 <select id="mtp">
                   <option value="auto">Auto</option>
                   <option value="on">On</option>
@@ -338,7 +372,7 @@
                 </select>
               </div>
               <div class="field">
-                <label class="label" for="vision">视觉</label>
+                <label class="label" for="vision"><span class="term" data-term="vision">视觉</span></label>
                 <select id="vision">
                   <option value="cpu">CPU，省显存</option>
                   <option value="on">自动</option>
@@ -362,11 +396,11 @@
                 </select>
               </div>
               <div class="field">
-                <label class="label" for="basalt-expert-cache">Basalt GPU 专家槽</label>
+                <label class="label" for="basalt-expert-cache"><span class="term" data-term="expert-cache">Basalt GPU 专家槽</span></label>
                 <input id="basalt-expert-cache" type="number" min="0" max="10240" step="1" value="0">
               </div>
               <div class="field">
-                <label class="label" for="strata-expert-cache">Strata GPU 专家预算</label>
+                <label class="label" for="strata-expert-cache"><span class="term" data-term="expert-cache">Strata GPU 专家预算</span></label>
                 <input id="strata-expert-cache" type="number" min="0" max="10240" step="1" value="0">
               </div>
             </div>
@@ -376,6 +410,16 @@
               <label class="label">llama.cpp LoRA 启动方案</label>
               <div id="loras" class="checks"></div>
               <div id="lora-hint" class="hint"></div>
+            </div>
+
+            <div id="advanced" class="advanced" hidden>
+              <div class="hint advanced-hint">
+                留空 = 自动（不向引擎传该参数）。高级项只对 Basalt 生效，并在资源方案之后覆盖同名参数。
+              </div>
+              <div id="advanced-groups"></div>
+              <div class="actions">
+                <button id="advanced-reset" class="btn ghost">恢复自动</button>
+              </div>
             </div>
 
             <div id="warning" class="warning" hidden></div>
@@ -568,9 +612,10 @@
 
   <script>
     const ids = [
-      "status-pill","status-text","profiles","models","contexts","context-detail",
+      "status-pill","status-text","profiles","user-presets","only-available","save-preset","preset-hint","models","contexts","context-detail",
       "context-mode","parallel","kv","reasoning","mtp","vision","tuning","memory-profile",
       "basalt-expert-cache","strata-expert-cache","expert-hint","loras","lora-hint",
+      "advanced-toggle","advanced","advanced-groups","advanced-reset",
       "warning","start","restart","stop","test","model-runtime","vram-used","vram-total",
       "vram-meter","gpu-util","util-meter","decode-rate","request-count","ram-free",
       "cpu-load","provider-url","provider-model","copy-url","copy-model","command",
@@ -595,6 +640,51 @@
     let benchmarkRecords = [];
     let benchmarkController = null;
     let benchmarkRunning = false;
+    let onlyAvailable = localStorage.getItem("qwen4-only-available") === "1";
+    let advancedOpen = localStorage.getItem("qwen4-advanced-open") === "1"
+      || new URLSearchParams(location.search).has("advanced");
+
+    const ADVANCED_GROUPS = [
+      {
+        title: "显存",
+        fields: [
+          { key: "vramReserveMib", label: "显存预留（MiB）", term: "vram-reserve-mib", type: "number", note: "Windows 低于 256 会被抬高" },
+          { key: "kvResident", label: "KV 常驻（cells）", term: "kv-resident", type: "number", note: "空 = 全驻显存" },
+          { key: "minFreeVramMib", label: "加载前最低空闲显存（MiB）", term: "min-free-vram-mib", type: "number", note: "空 = 不检查" },
+        ],
+      },
+      {
+        title: "内存与检查点",
+        fields: [
+          { key: "ramReserveMib", label: "运行预留内存剩余（MiB）", term: "ram-reserve-mib", type: "number", note: "默认 2048" },
+          { key: "residentBudgetGib", label: "内存专家预算（GiB）", term: "resident-budget-gib", type: "number", note: "空 = auto" },
+          { key: "promptCache", label: "对话检查点（个）", term: "prompt-cache", type: "number" },
+          { key: "checkpointPoolMib", label: "检查点内存池（MiB）", term: "checkpoint-pool-mib", type: "number" },
+          { key: "conversationCacheMib", label: "挂起对话内存（MiB）", term: "conversation-cache-mib", type: "number" },
+        ],
+      },
+      {
+        title: "磁盘与 IO",
+        fields: [
+          { key: "pleIo", label: "n-gram 表读取", term: "ple-io", type: "select", options: [["", "自动（direct）"], ["direct", "direct · 直读 SSD"], ["ram", "ram · 锁进内存"]] },
+          { key: "pleInflight", label: "SSD 并发读（个）", term: "ple-inflight", type: "number" },
+          { key: "pleRowCache", label: "n-gram 行缓存（行）", term: "ple-row-cache", type: "number" },
+          { key: "conversationDiskMib", label: "挂起对话磁盘（MiB）", term: "conversation-cache-disk-mib", type: "number" },
+          { key: "conversationDiskQueueMib", label: "写盘队列内存（MiB）", term: "conversation-cache-disk-queue-mib", type: "number" },
+          { key: "stallSeconds", label: "卡死判定（秒）", term: "stall-seconds", type: "number" },
+        ],
+      },
+      {
+        title: "吞吐与投机",
+        fields: [
+          { key: "drafter", label: "草稿器", term: "drafter", type: "select", options: [["", "自动"], ["dflash2", "dflash2 · 块状"], ["mtp", "mtp · 多 Token 预测"]] },
+          { key: "spec", label: "验证窗口（token）", term: "spec", type: "number" },
+          { key: "fitMaxTokens", label: "超长提示自动裁剪", term: "fit-max-tokens", type: "select", options: [["", "关闭（默认，超长报错）"], ["true", "开启"]] },
+        ],
+      },
+    ];
+    const ENGINE_KEYS = ADVANCED_GROUPS.flatMap((group) => group.fields.map((field) => field.key));
+    const BASALT_ONLY_KV = new Set(["nvfp4", "q4_0", "k8v5"]);
 
     const SELF_TEST_PROMPT = [
       "请用简洁中文回答：",
@@ -660,9 +750,170 @@
       return data;
     }
 
+    function ensureEngine() {
+      if (!draft) draft = {};
+      if (!draft.engine || typeof draft.engine !== "object") draft.engine = {};
+      for (const key of ENGINE_KEYS) {
+        if (!(key in draft.engine)) draft.engine[key] = "";
+      }
+    }
+    ensureEngine();
+
+    function termMarkup(id, label) {
+      return `<span class="term" data-term="${id}">${label}</span>`;
+    }
+
+    function bindHelpLater(root, tries = 0) {
+      if (window.HelpUI?.bind) {
+        window.HelpUI.bind(root);
+        return;
+      }
+      if (tries < 60) setTimeout(() => bindHelpLater(root, tries + 1), 100);
+    }
+
+    let advancedRendered = false;
+    function renderAdvanced() {
+      if (advancedRendered) return;
+      advancedRendered = true;
+      el["advanced-groups"].replaceChildren();
+      for (const group of ADVANCED_GROUPS) {
+        const details = document.createElement("details");
+        details.className = "adv-group";
+        details.open = true;
+        const summary = document.createElement("summary");
+        summary.textContent = group.title;
+        details.append(summary);
+        const grid = document.createElement("div");
+        grid.className = "adv-grid";
+        for (const field of group.fields) {
+          const wrap = document.createElement("div");
+          wrap.className = "adv-field";
+          const label = document.createElement("label");
+          label.innerHTML = termMarkup(field.term, field.label);
+          let control;
+          if (field.type === "select") {
+            control = document.createElement("select");
+            for (const [value, text] of field.options) {
+              const option = document.createElement("option");
+              option.value = value;
+              option.textContent = text;
+              control.append(option);
+            }
+          } else {
+            control = document.createElement("input");
+            control.type = "number";
+            control.min = "0";
+            control.placeholder = "自动";
+          }
+          control.id = `adv-${field.key}`;
+          wrap.append(label, control);
+          if (field.note) {
+            const note = document.createElement("div");
+            note.className = "adv-note";
+            note.textContent = field.note;
+            wrap.append(note);
+          }
+          grid.append(wrap);
+        }
+        details.append(grid);
+        el["advanced-groups"].append(details);
+      }
+      bindHelpLater(el["advanced-groups"]);
+      writeEngineToForm();
+    }
+
+    function engineValue(key) {
+      const value = draft.engine?.[key];
+      return value === null || value === undefined ? "" : value;
+    }
+
+    function writeEngineToForm() {
+      if (!advancedRendered) return;
+      ensureEngine();
+      for (const field of ADVANCED_GROUPS.flatMap((group) => group.fields)) {
+        const control = document.getElementById(`adv-${field.key}`);
+        if (control) control.value = engineValue(field.key);
+      }
+    }
+
+    function readEngineFromForm() {
+      if (!advancedRendered) return;
+      ensureEngine();
+      for (const field of ADVANCED_GROUPS.flatMap((group) => group.fields)) {
+        const control = document.getElementById(`adv-${field.key}`);
+        if (!control) continue;
+        const raw = String(control.value || "").trim();
+        if (!raw) {
+          draft.engine[field.key] = "";
+        } else if (field.type === "number") {
+          const number = Number(raw);
+          draft.engine[field.key] = Number.isFinite(number) ? number : "";
+        } else {
+          draft.engine[field.key] = raw;
+        }
+      }
+    }
+
+    function enginePayload() {
+      ensureEngine();
+      const out = {};
+      for (const key of ENGINE_KEYS) {
+        const value = draft.engine[key];
+        if (value !== "" && value !== null && value !== undefined) out[key] = value;
+      }
+      return out;
+    }
+
+    function userPresetList() {
+      try { return JSON.parse(localStorage.getItem("qwen4-user-presets") || "[]"); } catch { return []; }
+    }
+
+    function storeUserPresets(list) {
+      localStorage.setItem("qwen4-user-presets", JSON.stringify(list.slice(0, 30)));
+    }
+
+    function renderUserPresets() {
+      el["user-presets"].replaceChildren();
+      const list = userPresetList();
+      for (const preset of list) {
+        const button = document.createElement("button");
+        button.className = "profile user";
+        const title = document.createElement("b");
+        title.textContent = preset.name;
+        const note = document.createElement("span");
+        note.textContent = "自定义预设";
+        const remove = document.createElement("span");
+        remove.className = "preset-del";
+        remove.textContent = "删除";
+        remove.addEventListener("click", (event) => {
+          event.stopPropagation();
+          storeUserPresets(userPresetList().filter((item) => item.name !== preset.name));
+          renderUserPresets();
+          toast(`已删除预设：${preset.name}`);
+        });
+        button.append(title, note, remove);
+        button.addEventListener("click", () => {
+          draft = { ...draft, ...clone(preset.config) };
+          draft.loraIds = draft.loraIds || [];
+          draft.engine = draft.engine && typeof draft.engine === "object" ? draft.engine : {};
+          ensureEngine();
+          dirty = true;
+          persistDraft();
+          syncForm();
+          toast(`已应用预设：${preset.name}`);
+        });
+        el["user-presets"].append(button);
+      }
+      el["preset-hint"].textContent = list.length ? `${list.length} 个自定义预设` : "把当前参数存成自己的方案";
+    }
+
     function renderProfiles() {
       el.profiles.replaceChildren();
       for (const profile of serverState.profiles) {
+        if (onlyAvailable) {
+          const profileModel = serverState.models.find((item) => item.id === profile.config.modelId);
+          if (!profileModel?.installed) continue;
+        }
         const button = document.createElement("button");
         button.className = "profile";
         button.innerHTML = `<b>${profile.title}</b><span>${profile.note}</span>`;
@@ -671,6 +922,7 @@
             ...draft,
             basaltExpertCache: 0,
             strataExpertCache: 0,
+            engine: {},
             ...clone(profile.config),
           };
           if (!draft.loraIds) draft.loraIds = [];
@@ -689,6 +941,7 @@
       for (const id of ordered) {
         const model = serverState.models.find((item) => item.id === id);
         if (!model) continue;
+        if (onlyAvailable && !model.installed) continue;
         const disabled = !model.installed;
         const item = document.createElement("div");
         item.className = "model-item";
@@ -804,6 +1057,7 @@
       el["context-mode"].value = draft.contextMode;
       el["context-mode"].disabled = ["strata", "basalt"].includes(draft.runtime);
       el.parallel.value = draft.parallel;
+      if (draft.runtime !== "basalt" && BASALT_ONLY_KV.has(draft.kv)) draft.kv = "int8";
       el.kv.value = draft.kv;
       el.kv.disabled = draft.tuningProfile === "strata-pinned" || draft.memoryProfile === "basalt-8g32g";
       el.reasoning.value = draft.reasoningEffort;
@@ -821,6 +1075,7 @@
         : draft.runtime === "strata"
           ? `Strata 预算：0=自动；当前 ${draft.strataExpertCache || 0}，实际槽数由权重和引擎换算（本机 512→586）。`
           : "专家缓存限制只用于 Basalt 与 Strata。";
+      writeEngineToForm();
       const context = contextValues();
       el["context-detail"].textContent =
         `总池 ${Math.round(context.total / 1024)}K · 每槽 ${Math.round(context.perSlot / 1024)}K · ${draft.parallel} 路并行`;
@@ -847,6 +1102,8 @@
         draft.memoryProfile = draft.memoryProfile || "auto";
         draft.basaltExpertCache = draft.basaltExpertCache || 0;
         draft.strataExpertCache = draft.strataExpertCache || 0;
+        draft.engine = draft.engine && typeof draft.engine === "object" ? draft.engine : {};
+        ensureEngine();
         firstStatus = false;
       } else if (active && (!dirty || externallyChanged)) {
         draft = clone(serverState.config);
@@ -1315,6 +1572,7 @@
         memoryProfile: draft.memoryProfile || "auto",
         basaltExpertCache: Number(draft.basaltExpertCache || 0),
         strataExpertCache: Number(draft.strataExpertCache || 0),
+        engine: enginePayload(),
         loraIds: [...(draft.loraIds || [])],
       };
     }
@@ -1393,6 +1651,51 @@
       draft.strataExpertCache = Math.max(0, Math.min(10240, Number(event.target.value) || 0));
       dirty = true; persistDraft(); syncForm();
     });
+    el["only-available"].checked = onlyAvailable;
+    el["only-available"].addEventListener("change", (event) => {
+      onlyAvailable = event.target.checked;
+      localStorage.setItem("qwen4-only-available", onlyAvailable ? "1" : "0");
+      if (serverState) {
+        renderProfiles();
+        renderModels();
+      }
+    });
+    el["advanced-toggle"].checked = advancedOpen;
+    el.advanced.hidden = !advancedOpen;
+    if (advancedOpen) renderAdvanced();
+    el["advanced-toggle"].addEventListener("change", (event) => {
+      advancedOpen = event.target.checked;
+      localStorage.setItem("qwen4-advanced-open", advancedOpen ? "1" : "0");
+      el.advanced.hidden = !advancedOpen;
+      if (advancedOpen) renderAdvanced();
+    });
+    el["advanced-reset"].addEventListener("click", () => {
+      ensureEngine();
+      for (const key of ENGINE_KEYS) draft.engine[key] = "";
+      writeEngineToForm();
+      dirty = true;
+      persistDraft();
+      toast("高级参数已恢复为自动");
+    });
+    const onAdvancedEdit = () => {
+      readEngineFromForm();
+      dirty = true;
+      persistDraft();
+    };
+    el["advanced-groups"].addEventListener("input", onAdvancedEdit);
+    el["advanced-groups"].addEventListener("change", onAdvancedEdit);
+    renderUserPresets();
+    el["save-preset"].addEventListener("click", () => {
+      readEngineFromForm();
+      const name = (window.prompt("预设名称", "我的方案") || "").trim();
+      if (!name) return;
+      const config = { ...configFromForm(), engine: enginePayload() };
+      const list = userPresetList().filter((item) => item.name !== name);
+      list.unshift({ name, config: clone(config) });
+      storeUserPresets(list);
+      renderUserPresets();
+      toast(`已保存预设：${name}`);
+    });
     el["quick-self"].addEventListener("click", () => {
       el["chat-input"].value = SELF_TEST_PROMPT;
       el["chat-input"].focus();
@@ -1459,5 +1762,6 @@
     refresh();
     setInterval(refresh, 2000);
   </script>
+  <script src="/help/help.js" defer></script>
 </body>
 </html>

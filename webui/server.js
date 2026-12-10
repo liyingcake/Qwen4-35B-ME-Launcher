@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const QWEN_ROOT = path.resolve(process.env.QWEN_ROOT || path.join(__dirname, ".."));
-const AI_ROOT = path.resolve(process.env.QWEN_AI_ROOT || path.join(QWEN_ROOT, "..", ".."));
+const AI_PARENT = path.resolve(QWEN_ROOT, "..");
+const AI_ROOT = path.resolve(
+  process.env.QWEN_AI_ROOT ||
+    (path.basename(AI_PARENT).toLowerCase() === "models" ? path.join(AI_PARENT, "..") : AI_PARENT),
+);
 const STRATA_ROOT = path.resolve(process.env.STRATA_ROOT || path.join(AI_ROOT, "Strata"));
 const STRATA_PYTHON = path.join(STRATA_ROOT, "terminal", "current", "python", "python.exe");
 const STRATA_CLI = path.join(STRATA_ROOT, "terminal", "current", "strata.py");
@@ -62,9 +66,59 @@ const LOG_DIR = path.join(__dirname, "logs");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
 const CONTEXT_PRESETS = [32768, 65536, 131072, 262144, 524288, 645120, 819200, 1048576];
+const ENGINE_NUMBER_LIMITS = {
+  vramReserveMib: [0, 16384],
+  kvResident: [0, 2097152],
+  ramReserveMib: [0, 262144],
+  residentBudgetGib: [0, 512],
+  promptCache: [0, 128],
+  checkpointPoolMib: [0, 262144],
+  conversationCacheMib: [0, 262144],
+  pleInflight: [1, 1024],
+  pleRowCache: [0, 8388608],
+  conversationDiskMib: [0, 1048576],
+  conversationDiskQueueMib: [0, 262144],
+  stallSeconds: [0, 3600],
+  spec: [0, 64],
+  minFreeVramMib: [0, 16384],
+};
+const ENGINE_ENUMS = {
+  pleIo: ["direct", "ram"],
+  drafter: ["dflash2", "mtp"],
+  fitMaxTokens: ["true", "false"],
+};
+const REASONING_BUDGET = {
+  off: 0,
+  low: 16384,
+  medium: 32768,
+  high: 65536,
+  xhigh: 65536,
+  max: 65536,
+};
+
+function normalizeEngine(raw, runtime) {
+  const out = {};
+  if (runtime !== "basalt" || !raw || typeof raw !== "object") return out;
+  for (const [key, [min, max]] of Object.entries(ENGINE_NUMBER_LIMITS)) {
+    const value = raw[key];
+    if (value === "" || value === null || value === undefined) continue;
+    const number = Number(value);
+    if (!Number.isFinite(number)) continue;
+    out[key] = Math.round(Math.min(max, Math.max(min, number)));
+  }
+  for (const [key, allowed] of Object.entries(ENGINE_ENUMS)) {
+    const value = raw[key];
+    if (typeof value === "string" && allowed.includes(value)) out[key] = value;
+  }
+  return out;
+}
+
 const KV_PRESETS = {
   k8v4: { k: "q8_0", v: "q4_0", label: "K8V4", note: "K int8 / V rotated 4-bit" },
   int8: { k: "q8_0", v: "q8_0", label: "K8V8", note: "K/V int8" },
+  nvfp4: { k: "q8_0", v: "q4_0", label: "NVFP4", note: "Basalt 4-bit KV", basaltOnly: true },
+  q4_0: { k: "q4_0", v: "q4_0", label: "Q4_0", note: "rotated 4-bit KV", basaltOnly: true },
+  k8v5: { k: "q8_0", v: "q5_1", label: "K8V5", note: "K int8 / V 5-bit (experimental)", basaltOnly: true },
   fp16: { k: "f16", v: "f16", label: "F16", note: "最高质量，占用最大" },
 };
 
@@ -295,7 +349,7 @@ const PROFILES = [
   {
     id: "basalt-8g32g",
     title: "Basalt · 8G 显存 / 32G 内存",
-    note: "同一权重；128K、1 并行、1024 专家槽、KV 流式驻留、CPU 视觉",
+    note: "同一权重；128K、1 并行、专家缓存自动、KV 流式驻留、CPU 视觉",
     config: {
       runtime: "basalt",
       modelId: "basalt-nvfp4",
@@ -306,7 +360,22 @@ const PROFILES = [
       vision: "cpu",
       tuningProfile: "standard",
       memoryProfile: "basalt-8g32g",
-      basaltExpertCache: 1024,
+      basaltExpertCache: 0,
+    },
+  },
+  {
+    id: "llama-8g32g",
+    title: "ISTA · 8G 显存 / 32G 内存",
+    note: "llama.cpp，--cpu-moe 专家留内存、128K、1 并行、CPU 视觉",
+    config: {
+      runtime: "llama",
+      modelId: "ista-iq3-xxs",
+      context: 131072,
+      parallel: 1,
+      kv: "int8",
+      mtp: "off",
+      vision: "cpu",
+      memoryProfile: "llama-8g32g",
     },
   },
   {
@@ -379,6 +448,7 @@ const DEFAULT_CONFIG = {
   memoryProfile: "auto",
   basaltExpertCache: 0,
   strataExpertCache: 0,
+  engine: {},
 };
 
 let savedConfig = loadConfig();
@@ -471,7 +541,7 @@ function validateConfig(input = {}) {
   }
   if (!KV_PRESETS[merged.kv]) throw new Error("不支持的 KV 格式");
   if (!["total", "per-slot"].includes(merged.contextMode)) throw new Error("上下文模式无效");
-  if (!["off", "low", "high", "xhigh"].includes(merged.reasoningEffort)) {
+  if (!["off", "low", "medium", "high", "xhigh", "max"].includes(merged.reasoningEffort)) {
     throw new Error("推理档位无效");
   }
   if (!["off", "on", "auto"].includes(merged.mtp)) throw new Error("MTP 模式无效");
@@ -479,8 +549,11 @@ function validateConfig(input = {}) {
   if (!["standard", "strata-pinned", "basalt-dflash2"].includes(merged.tuningProfile)) {
     throw new Error("调优档位无效");
   }
-  if (!["auto", "basalt-8g32g"].includes(merged.memoryProfile)) {
+  if (!["auto", "basalt-8g32g", "llama-8g32g"].includes(merged.memoryProfile)) {
     throw new Error("内存方案无效");
+  }
+  if (runtime !== "basalt" && KV_PRESETS[merged.kv].basaltOnly) {
+    throw new Error(`${KV_PRESETS[merged.kv].label} 仅 Basalt 支持`);
   }
   const basaltExpertCache = Number(merged.basaltExpertCache || 0);
   const strataExpertCache = Number(merged.strataExpertCache || 0);
@@ -506,6 +579,8 @@ function validateConfig(input = {}) {
   const memoryProfile =
     runtime === "basalt" && merged.memoryProfile === "basalt-8g32g"
       ? "basalt-8g32g"
+      : runtime === "llama" && merged.memoryProfile === "llama-8g32g"
+        ? "llama-8g32g"
       : "auto";
 
   return {
@@ -525,6 +600,7 @@ function validateConfig(input = {}) {
     memoryProfile,
     basaltExpertCache: runtime === "basalt" ? basaltExpertCache : 0,
     strataExpertCache: runtime === "strata" ? strataExpertCache : 0,
+    engine: normalizeEngine(merged.engine, runtime),
   };
 }
 
@@ -548,6 +624,12 @@ function contextValues(config) {
   };
 }
 
+function compatibleReasoningEffort(effort) {
+  if (effort === "max" || effort === "xhigh") return "xhigh";
+  if (effort === "medium") return "high";
+  return effort;
+}
+
 function buildStrataArgs(config, restart = false) {
   const model = selectedModel(config);
   const args = [
@@ -567,6 +649,8 @@ function buildStrataArgs(config, restart = false) {
     config.vision,
     "--mtp",
     config.mtp,
+    "--effort",
+    compatibleReasoningEffort(config.reasoningEffort),
     "--drafting",
     "auto",
     "--access",
@@ -669,7 +753,7 @@ function buildLlamaArgs(config) {
     "--props",
     "--no-webui",
     "--reasoning-effort",
-    config.reasoningEffort,
+    compatibleReasoningEffort(config.reasoningEffort),
     "--spec-type",
     "draft-mtp",
     "--spec-draft-n-max",
@@ -691,6 +775,10 @@ function buildLlamaArgs(config) {
     args[args.indexOf("--temp") + 1] = "0.35";
     args[args.indexOf("--top-p") + 1] = "0.9";
     args.push("--repeat-penalty", "1.0");
+  }
+  if (config.memoryProfile === "llama-8g32g") {
+    args.push("--cpu-moe");
+    args[args.indexOf("--n-gpu-layers") + 1] = "99";
   }
   if (config.vision === "cpu" || config.vision === "off") args.push("--no-mmproj-offload");
   if (config.contextMode === "per-slot") {
@@ -734,6 +822,8 @@ function buildBasaltArgs(config) {
     config.vision === "off" ? "off" : config.vision === "cpu" ? "cpu" : "dynamic",
     "--reasoning-effort",
     config.reasoningEffort === "off" ? "none" : config.reasoningEffort,
+    "--reasoning-budget-tokens",
+    String(REASONING_BUDGET[config.reasoningEffort] ?? 0),
     "--gpu",
     "0",
   ];
@@ -772,6 +862,39 @@ function buildBasaltArgs(config) {
       "--stall-seconds",
       "180",
     );
+  }
+  const engine = config.engine || {};
+  const dropFlag = (name) => {
+    const index = args.indexOf(name);
+    if (index >= 0) args.splice(index, 2);
+  };
+  const setFlag = (name, value) => {
+    dropFlag(name);
+    args.push(name, String(value));
+  };
+  const flagFor = {
+    vramReserveMib: "--vram-reserve-mib",
+    kvResident: "--kv-resident",
+    ramReserveMib: "--ram-reserve-mib",
+    residentBudgetGib: "--resident-budget-gib",
+    promptCache: "--prompt-cache",
+    checkpointPoolMib: "--checkpoint-pool-mib",
+    conversationCacheMib: "--conversation-cache-mib",
+    pleIo: "--ple-io",
+    pleInflight: "--ple-inflight",
+    pleRowCache: "--ple-row-cache",
+    conversationDiskMib: "--conversation-cache-disk-mib",
+    conversationDiskQueueMib: "--conversation-cache-disk-queue-mib",
+    stallSeconds: "--stall-seconds",
+    drafter: "--drafter",
+    spec: "--spec",
+    minFreeVramMib: "--min-free-vram-mib",
+  };
+  for (const [key, flag] of Object.entries(flagFor)) {
+    if (engine[key] !== undefined) setFlag(flag, engine[key]);
+  }
+  if (engine.fitMaxTokens === "true" && !args.includes("--fit-max-tokens")) {
+    args.push("--fit-max-tokens");
   }
   return { args, model, display: formatCommand(BASALT_EXE, args) };
 }
@@ -1490,6 +1613,7 @@ function serveStatic(response, requestPath) {
       ".html": "text/html; charset=utf-8",
       ".js": "text/javascript; charset=utf-8",
       ".css": "text/css; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
       ".svg": "image/svg+xml",
     };
     response.writeHead(200, {

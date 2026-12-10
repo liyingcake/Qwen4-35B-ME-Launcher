@@ -101,7 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 - 上下文：128K
 - 并行：1
 - KV：int8，`kv-resident 20480`
-- GPU 专家槽：1024
+- GPU 专家缓存：auto（可在 WebUI 改成 512、768、1024、1536、2048 等固定槽数）
 - RAM 专家预算：最多 18 GiB，引擎会按 RAM 安全余量自动缩小
 - `vram-reserve-mib 768`
 - `ram-reserve-mib 4096`
@@ -109,7 +109,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 - 视觉：CPU
 - 推测解码：关闭
 
-本机按该参数启动后，显存约 6.8 GiB；一次短请求后约 7.1 GiB。
+8 GB 实机上固定 1024 槽可能被拒绝，auto 会按桌面已占用显存后的余量适配；
+本机 24 GB 测试档的短请求显存约 7.1 GiB。
 WebUI 可把 1024 改成 512、768、1536、2048 或 0（自动）等值；Basalt
 使用精确的 `--expert-cache N`。Strata 路线同样可填 GPU 专家预算，
 它通过 `--set expert-cache=N` 传入；实际槽数由权重和引擎换算，本机
@@ -120,6 +121,9 @@ IQ3_XXS 实测 512 预算得到 586 个槽。
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File D:\AI\Models\Qwen4\start-basalt-8g32g.ps1
 ```
+
+另有 **ISTA · 8G 显存 / 32G 内存** 路线：llama.cpp 使用 `--cpu-moe`，
+路由专家留在内存，128K、1 并行、CPU 视觉。
 
 Strata IQ3_XXS 优化档本机实测：
 

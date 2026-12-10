@@ -16,7 +16,30 @@ $logDir = Join-Path $qwenRoot 'webui\logs'
 $baseUrl = "http://127.0.0.1:$Port"
 $statusUrl = "$baseUrl/api/status"
 
-foreach ($required in @($serverJs, $startWebui, (Get-Command node -ErrorAction Stop).Source)) {
+function Resolve-Node {
+  $found = Get-Command node -ErrorAction SilentlyContinue
+  if ($found) { return $found.Source }
+  $candidates = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe'),
+    (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe'),
+    'C:\nodejs\node.exe'
+  )
+  foreach ($candidate in $candidates) {
+    if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+      $env:PATH = (Split-Path -Parent $candidate) + ';' + $env:PATH
+      return $candidate
+    }
+  }
+  return $null
+}
+
+$nodeExe = Resolve-Node
+if (-not $nodeExe) {
+  throw 'Node.js is not installed. Install Node.js 24 x64, then run this launcher again.'
+}
+
+foreach ($required in @($serverJs, $startWebui, $nodeExe)) {
   if (-not (Test-Path -LiteralPath $required)) {
     throw "Missing required file: $required"
   }
@@ -24,7 +47,7 @@ foreach ($required in @($serverJs, $startWebui, (Get-Command node -ErrorAction S
 
 if ($ValidateOnly) {
   Write-Host "Qwen4 Control launcher prerequisites: OK" -ForegroundColor Green
-  Write-Host "Node: $((Get-Command node -ErrorAction Stop).Source)"
+  Write-Host "Node: $nodeExe"
   Write-Host "WebUI: $serverJs"
   Write-Host "URL: $baseUrl/"
   exit 0
@@ -38,6 +61,12 @@ try {
 } catch {}
 
 $priorConfig = $priorStatus.config
+if (-not $priorConfig) {
+  $stateFile = Join-Path $qwenRoot 'webui\state.json'
+  if (Test-Path -LiteralPath $stateFile) {
+    try { $priorConfig = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json } catch {}
+  }
+}
 $managerProcs = Get-CimInstance Win32_Process |
   Where-Object {
     $_.Name -eq 'node.exe' -and

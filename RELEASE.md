@@ -1,6 +1,6 @@
 # Qwen4 Control 发布版
 
-当前版本：`1.1.1`
+当前版本：`1.1.2`
 
 ## 发布包边界
 
@@ -64,7 +64,7 @@ E:\AI\
 ```powershell
 git -C D:\AI\Models\Qwen4 status
 git -C D:\AI\Models\Qwen4 add -A
-git -C D:\AI\Models\Qwen4 commit -m "release: v1.1.1"
+git -C D:\AI\Models\Qwen4 commit -m "release: v1.1.2"
 ```
 
 构建控制面源码包：
@@ -78,8 +78,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 ```text
 D:\AI\Models\Qwen4\dist\
-  Qwen4-Control-1.1.1.zip
-  Qwen4-Control-1.1.1.zip.sha256.txt
+  Qwen4-Control-1.1.2.zip
+  Qwen4-Control-1.1.2.zip.sha256.txt
   release-manifest.json
 ```
 

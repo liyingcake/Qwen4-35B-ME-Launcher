@@ -121,6 +121,10 @@ WebUI 的“Basalt GPU 专家槽”可以在 0–10240 之间调整，其中 0 �
 WebUI 还有 **ISTA · 8G 显存 / 32G 内存** 预设，使用 llama.cpp 的
 `--cpu-moe`，将路由专家留在内存，128K、1 并行、CPU 视觉。
 
+从带 LoRA 的 ISTA 方案切换到 Strata 或 Basalt 时，WebUI 会自动清空
+LoRA ID；服务端也会忽略非 llama.cpp 运行时携带的残留 LoRA，不再阻止
+Basalt DFlash2 启动。
+
 下划线帮助、参数预设和高级调参来自 `Qwen4小显存改分支`，审阅记录见
 [BRANCH-REVIEW.md](./BRANCH-REVIEW.md)。
 

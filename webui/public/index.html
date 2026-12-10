@@ -914,7 +914,7 @@
         button.append(title, note, remove);
         button.addEventListener("click", () => {
           draft = { ...draft, ...clone(preset.config) };
-          draft.loraIds = draft.loraIds || [];
+          draft.loraIds = draft.runtime === "llama" ? (draft.loraIds || []) : [];
           draft.engine = draft.engine && typeof draft.engine === "object" ? draft.engine : {};
           ensureEngine();
           dirty = true;
@@ -942,6 +942,7 @@
             ...draft,
             basaltExpertCache: 0,
             strataExpertCache: 0,
+            loraIds: [],
             engine: {},
             ...clone(profile.config),
           };
@@ -978,6 +979,7 @@
         button.addEventListener("click", () => {
           draft.runtime = model.runtime;
           draft.modelId = model.id;
+          if (draft.runtime !== "llama") draft.loraIds = [];
           dirty = true;
           persistDraft();
           syncForm();
@@ -1071,6 +1073,11 @@
 
     function syncForm() {
       if (!serverState) return;
+      if (draft.runtime !== "llama" && draft.loraIds?.length) {
+        draft.loraIds = [];
+        dirty = true;
+        persistDraft();
+      }
       renderModels();
       renderContexts();
       renderLoras();

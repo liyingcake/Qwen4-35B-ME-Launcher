@@ -566,10 +566,10 @@ function validateConfig(input = {}) {
     }
   }
 
-  const loraIds = Array.isArray(merged.loraIds) ? merged.loraIds : [];
+  const requestedLoraIds = Array.isArray(merged.loraIds) ? merged.loraIds : [];
+  const loraIds = runtime === "llama" ? requestedLoraIds : [];
   const unknownLora = loraIds.find((id) => !LORAS.some((lora) => lora.id === id));
   if (unknownLora) throw new Error(`未知 LoRA: ${unknownLora}`);
-  if (runtime !== "llama" && loraIds.length) throw new Error("LoRA 启动方案仅用于 llama.cpp");
 
   const tuningProfile =
     (runtime === "strata" && merged.tuningProfile === "strata-pinned") ||

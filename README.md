@@ -8,6 +8,9 @@
 小显存分支的功能审阅、已采纳项与未合并项见
 [BRANCH-REVIEW.md](./BRANCH-REVIEW.md)。
 
+发布包内容、推荐目录和离线运行时包说明见
+[RELEASE.md](./RELEASE.md)。
+
 ## 结论
 
 本机实测首选为 `ISTA-DASLab` GSQ-RCO `IQ3_XXS` 通过 Strata 运行，

@@ -28,6 +28,11 @@ function call(method, params = {}) {
 const evaluated = await call("Runtime.evaluate", {
   expression: `(async () => {
     await new Promise((resolve) => setTimeout(resolve, 800));
+    const refreshRate = document.getElementById("refresh-rate");
+    const initialRefreshMs = Number(refreshRate.value);
+    refreshRate.value = "1000";
+    refreshRate.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const expert = document.getElementById("basalt-expert-cache");
     expert.focus();
     expert.value = "5120";
@@ -47,14 +52,18 @@ const evaluated = await call("Runtime.evaluate", {
 
     expert.blur();
     promptCache.blur();
-    return { expertAfterRefresh, promptCacheAfterRefresh };
+    return { initialRefreshMs, expertAfterRefresh, promptCacheAfterRefresh };
   })()`,
   awaitPromise: true,
   returnByValue: true,
 });
 
 const value = evaluated.result?.value;
-if (value?.expertAfterRefresh !== "5120" || value?.promptCacheAfterRefresh !== "7") {
+if (
+  value?.initialRefreshMs !== 500 ||
+  value?.expertAfterRefresh !== "5120" ||
+  value?.promptCacheAfterRefresh !== "7"
+) {
   throw new Error(`Input refresh regression: ${JSON.stringify(value)}`);
 }
 console.log(JSON.stringify({ ok: true, ...value }, null, 2));

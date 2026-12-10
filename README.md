@@ -8,8 +8,11 @@
 小显存分支的功能审阅、已采纳项与未合并项见
 [BRANCH-REVIEW.md](./BRANCH-REVIEW.md)。
 
-发布包内容、推荐目录和离线运行时包说明见
+发布包内容、推荐目录和依赖边界见
 [RELEASE.md](./RELEASE.md)。
+
+最小环境与附加项配置见 [REQUIREMENTS.md](./REQUIREMENTS.md)。
+发布 ZIP 不包含或下载任何运行时安装器、引擎包或模型权重。
 
 ## 结论
 

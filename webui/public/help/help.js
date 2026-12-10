@@ -5,7 +5,7 @@
  * into any parent or child panel cancels it, and it starts only after the pointer
  * leaves every help term and popup. */
 (function () {
-  const HOVER_DELAY = 1000;
+  const HOVER_DELAY = 350;
   const LEAVE_GRACE = 3000;
   let terms = null;
   let sourceLabels = { doc: "官方文档", exp: "使用经验", guess: "推测" };

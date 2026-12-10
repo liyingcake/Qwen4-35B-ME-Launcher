@@ -1,6 +1,6 @@
 # Qwen4 Control 发布版
 
-当前版本：`1.1.0`
+当前版本：`1.1.1`
 
 ## 发布包边界
 
@@ -64,35 +64,28 @@ E:\AI\
 ```powershell
 git -C D:\AI\Models\Qwen4 status
 git -C D:\AI\Models\Qwen4 add -A
-git -C D:\AI\Models\Qwen4 commit -m "release: v1.1.0"
+git -C D:\AI\Models\Qwen4 commit -m "release: v1.1.1"
 ```
 
-只构建控制面源码包：
+构建控制面源码包：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File D:\AI\Models\Qwen4\tools\build-release.ps1
 ```
 
-同时收集本机已有的运行时离线包：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4\tools\build-release.ps1 -IncludeRuntimeArchives
-```
-
 输出：
 
 ```text
 D:\AI\Models\Qwen4\dist\
-  Qwen4-Control-1.1.0.zip
-  Qwen4-Control-1.1.0.zip.sha256.txt
-  Qwen4-Control-1.1.0-runtime-cache.zip
-  Qwen4-Control-1.1.0-runtime-cache.zip.sha256.txt
+  Qwen4-Control-1.1.1.zip
+  Qwen4-Control-1.1.1.zip.sha256.txt
   release-manifest.json
 ```
 
-runtime-cache 只收集安装器 ZIP/TAR，不收集模型权重。
+发布包不下载或捆绑 Node.js、Python、CUDA、Strata、Basalt、llama.cpp
+安装包。环境需要什么、哪些是最小项、哪些是附加项，见
+[REQUIREMENTS.md](./REQUIREMENTS.md)；安装器地址集中在 `QUICK-BUILD.md`。
 
 ## 新电脑安装顺序
 

@@ -72,6 +72,7 @@
     .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; cursor: pointer; user-select: none; white-space: nowrap; }
     .toggle input { accent-color: var(--cyan); cursor: pointer; }
     .toggle:hover { color: #cfe0e8; }
+    .refresh-rate { width: auto; min-width: 72px; padding: 5px 8px; font-size: 11px; }
     .panel-body { padding: 16px 20px 20px; }
     .model-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .model-card {
@@ -512,6 +513,16 @@
           <div class="panel-head">
             <div class="panel-title">实时遥测</div>
             <div id="model-runtime" class="panel-sub">等待服务</div>
+            <label class="toggle" title="控制状态与遥测刷新周期">
+              <span>刷新</span>
+              <select id="refresh-rate" class="refresh-rate">
+                <option value="500">0.5s</option>
+                <option value="1000">1s</option>
+                <option value="2000">2s</option>
+                <option value="5000">5s</option>
+                <option value="10000">10s</option>
+              </select>
+            </label>
           </div>
           <div class="panel-body">
             <div class="metrics">
@@ -617,6 +628,7 @@
       "basalt-expert-cache","strata-expert-cache","expert-hint","loras","lora-hint",
       "advanced-toggle","advanced","advanced-groups","advanced-reset",
       "warning","start","restart","stop","test","model-runtime","vram-used","vram-total",
+      "refresh-rate",
       "vram-meter","gpu-util","util-meter","decode-rate","request-count","ram-free",
       "cpu-load","provider-url","provider-model","copy-url","copy-model","command",
       "toggle-log","logs","toast","gpu-chart","chat-status","quick-self","quick-benchmark",
@@ -637,6 +649,9 @@
     let toastTimer = null;
     let refreshInFlight = false;
     let refreshTimer = null;
+    const REFRESH_OPTIONS = new Set([500, 1000, 2000, 5000, 10000]);
+    const savedRefresh = Number(localStorage.getItem("qwen4-refresh-ms"));
+    let refreshIntervalMs = REFRESH_OPTIONS.has(savedRefresh) ? savedRefresh : 500;
     let customTests = JSON.parse(localStorage.getItem("qwen4-custom-tests") || "[]");
     let performanceRecords = [];
     let benchmarkRecords = [];
@@ -1564,7 +1579,7 @@
       } finally {
         refreshInFlight = false;
         clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(refresh, 500);
+        refreshTimer = setTimeout(refresh, refreshIntervalMs);
       }
     }
 
@@ -1682,6 +1697,13 @@
       dirty = true; persistDraft(); syncForm();
     });
     el["only-available"].checked = onlyAvailable;
+    el["refresh-rate"].value = String(refreshIntervalMs);
+    el["refresh-rate"].addEventListener("change", (event) => {
+      refreshIntervalMs = Number(event.target.value);
+      localStorage.setItem("qwen4-refresh-ms", String(refreshIntervalMs));
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refresh, 0);
+    });
     el["only-available"].addEventListener("change", (event) => {
       onlyAvailable = event.target.checked;
       localStorage.setItem("qwen4-only-available", onlyAvailable ? "1" : "0");

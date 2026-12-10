@@ -1,0 +1,39 @@
+# Model weights and large runtime artifacts
+*.gguf
+*.strata
+*.basalt
+*.safetensors
+*.bin
+*.part
+*.incomplete
+*.zip
+*.7z
+
+# Local model and runtime bundles
+Adapters/
+ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/
+AtomicChat--Qwen4-35B-A3B-Uncensored-GGUF/
+AtomicChat--Qwen4-35B-A3B-Uncensored-PLACEHOLDER/
+official-Qwen4-35B-A3B-metadata/
+Qwen4小显存改分支/
+
+# Mutable WebUI state and generated evidence
+webui/state.json
+webui/logs/
+webui/backup/
+webui/public/tests/
+*.log
+
+# Local machine shortcuts and caches
+*.lnk
+.cache/
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# Editor/OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

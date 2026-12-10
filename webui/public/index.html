@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qwen4 Control</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071018;
+      --panel: #0d1822;
+      --panel-2: #101f2b;
+      --line: #1e3442;
+      --line-hot: #275166;
+      --text: #ecf7fb;
+      --muted: #8ca6b4;
+      --cyan: #58e1e8;
+      --green: #76e3a5;
+      --amber: #ffc35c;
+      --red: #ff6b78;
+      --blue: #73a7ff;
+      --radius: 18px;
+      --shadow: 0 24px 70px rgba(0,0,0,.32);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 12% -10%, rgba(88,225,232,.14), transparent 34rem),
+        radial-gradient(circle at 100% 0%, rgba(115,167,255,.12), transparent 30rem),
+        linear-gradient(180deg, #071018 0%, #061016 100%);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    button, select, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(1480px, calc(100vw - 36px)); margin: 0 auto; padding: 26px 0 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 14px;
+      display: grid; place-items: center;
+      background: linear-gradient(140deg, rgba(88,225,232,.28), rgba(115,167,255,.12));
+      border: 1px solid rgba(88,225,232,.46);
+      color: var(--cyan); font-weight: 800; letter-spacing: -.04em;
+      box-shadow: inset 0 0 24px rgba(88,225,232,.08);
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: .01em; }
+    .subtitle { margin-top: 4px; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 9px;
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: 9px 14px; background: rgba(13,24,34,.85);
+      color: var(--muted); font-size: 13px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 14px currentColor; }
+    .status-pill.running .dot { background: var(--green); color: var(--green); }
+    .status-pill.starting .dot { background: var(--amber); color: var(--amber); animation: pulse 1.2s infinite; }
+    .status-pill.error .dot { background: var(--red); color: var(--red); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, .72fr); gap: 18px; }
+    .column { display: grid; gap: 18px; align-content: start; }
+    .panel {
+      background: linear-gradient(180deg, rgba(14,29,40,.96), rgba(10,20,28,.96));
+      border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 20px 0; }
+    .panel-title { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #cfe0e8; }
+    .panel-sub { color: var(--muted); font-size: 12px; }
+    .panel-body { padding: 16px 20px 20px; }
+    .model-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .model-card {
+      position: relative; text-align: left; border-radius: 14px;
+      border: 1px solid var(--line); background: #0b1720; color: var(--text);
+      padding: 14px; transition: .16s ease; min-height: 122px;
+    }
+    .model-card:hover { border-color: var(--line-hot); transform: translateY(-1px); }
+    .model-card.selected { border-color: var(--cyan); background: linear-gradient(160deg, rgba(88,225,232,.11), rgba(11,23,32,.96)); }
+    .model-card.disabled { opacity: .48; cursor: not-allowed; }
+    .model-item { display: grid; gap: 5px; }
+    .model-source { color: #73a7ff; text-decoration: none; font-size: 10px; padding-left: 3px; }
+    .model-source:hover { text-decoration: underline; }
+    .model-card .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .model-name { font-weight: 700; font-size: 14px; }
+    .tag { font-size: 10px; border-radius: 999px; padding: 4px 7px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+    .tag.strata { color: var(--cyan); border-color: rgba(88,225,232,.35); }
+    .tag.llama { color: var(--blue); border-color: rgba(115,167,255,.35); }
+    .tag.basalt { color: #d8a7ff; border-color: rgba(216,167,255,.35); }
+    .tag.placeholder { color: var(--amber); border-color: rgba(255,195,92,.35); }
+    .model-sub { margin-top: 9px; color: #b9ccd6; font-size: 12px; line-height: 1.5; }
+    .model-detail { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .profiles { display: flex; flex-wrap: wrap; gap: 8px; }
+    .profile {
+      border: 1px solid var(--line); border-radius: 12px; color: var(--text);
+      background: #0b1720; padding: 10px 12px; text-align: left;
+    }
+    .profile:hover { border-color: var(--line-hot); }
+    .profile b { display: block; font-size: 12px; }
+    .profile span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .section-gap { margin-top: 18px; }
+    .label { display: block; color: #c8dbe4; font-size: 12px; margin-bottom: 9px; font-weight: 600; }
+    .hint { color: var(--muted); font-size: 11px; margin-top: 7px; line-height: 1.5; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border: 1px solid var(--line); color: #bfd1da; background: #0b1720;
+      padding: 9px 12px; border-radius: 10px; min-width: 70px;
+    }
+    .chip.selected { border-color: var(--cyan); color: var(--cyan); background: rgba(88,225,232,.08); }
+    .control-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .field { min-width: 0; }
+    select, input[type="number"], input[type="text"], textarea {
+      width: 100%; border-radius: 10px; border: 1px solid var(--line);
+      background: #0a151e; color: var(--text); padding: 10px 11px; outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--cyan); }
+    textarea { resize: vertical; min-height: 96px; line-height: 1.55; }
+    .checks { display: flex; flex-wrap: wrap; gap: 9px; }
+    .check {
+      display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 11px; background: #0b1720;
+      color: #c9dce4; font-size: 12px;
+    }
+    .check input { accent-color: var(--cyan); }
+    .check small { color: var(--muted); display: block; margin-top: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .btn {
+      border: 1px solid var(--line); border-radius: 11px; padding: 11px 16px;
+      color: var(--text); background: #0b1720; font-weight: 650;
+    }
+    .btn:hover { border-color: var(--line-hot); }
+    .btn.primary { color: #041215; background: linear-gradient(135deg, var(--cyan), #8ff0d2); border-color: transparent; }
+    .btn.danger { color: #ffd3d7; border-color: rgba(255,107,120,.4); background: rgba(255,107,120,.08); }
+    .btn.ghost { color: var(--muted); }
+    .btn:disabled { opacity: .42; cursor: not-allowed; transform: none !important; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .metric {
+      border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 12px;
+      background: linear-gradient(180deg, #0c1923, #09141c); min-height: 96px;
+    }
+    .metric-label { color: var(--muted); font-size: 11px; }
+    .metric-value { margin-top: 9px; font-size: 23px; font-weight: 750; letter-spacing: -.02em; }
+    .metric-value small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+    .meter { height: 5px; border-radius: 999px; background: #132632; overflow: hidden; margin-top: 12px; }
+    .meter > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--blue)); transition: width .3s ease; }
+    .spark-wrap { margin-top: 16px; border: 1px solid var(--line); background: #08131b; border-radius: 13px; padding: 10px; }
+    #gpu-chart { width: 100%; height: 112px; display: block; }
+    .provider {
+      border: 1px solid rgba(88,225,232,.25); background: rgba(88,225,232,.055);
+      border-radius: 14px; padding: 14px;
+    }
+    .endpoint {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 10px; padding: 10px 11px; border: 1px solid var(--line);
+      border-radius: 10px; background: #08141c;
+      font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; color: var(--cyan);
+      overflow: hidden;
+    }
+    .endpoint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy { border: 0; background: transparent; color: var(--muted); padding: 2px; }
+    .command {
+      margin: 12px 0 0; padding: 11px; border-radius: 10px; border: 1px solid var(--line);
+      background: #071219; color: #a9c5d1; font: 10px/1.55 "Cascadia Code", Consolas, monospace;
+      white-space: pre-wrap; word-break: break-all; max-height: 130px; overflow: auto;
+    }
+    .logs {
+      margin: 0; min-height: 250px; max-height: 430px; overflow: auto; padding: 12px;
+      background: #061017; color: #a9c4d1; font: 10.5px/1.55 "Cascadia Code", Consolas, monospace;
+      white-space: pre-wrap; word-break: break-word; border-top: 1px solid var(--line);
+    }
+    .quick-tests { display: flex; flex-wrap: wrap; gap: 8px; }
+    .quick-test {
+      border: 1px solid var(--line); border-radius: 11px; color: var(--text);
+      background: #0b1720; padding: 10px 12px; text-align: left;
+    }
+    .quick-test:hover { border-color: var(--line-hot); }
+    .quick-test b { display: block; font-size: 12px; }
+    .quick-test small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; max-width: 310px; }
+    .quick-test.add { color: var(--cyan); border-style: dashed; }
+    .chat-stream {
+      display: grid; gap: 10px; min-height: 220px; max-height: 560px; overflow: auto;
+      margin-top: 16px; padding: 12px; border: 1px solid var(--line);
+      border-radius: 14px; background: #071219;
+    }
+    .chat-empty { color: var(--muted); font-size: 12px; padding: 26px 10px; text-align: center; }
+    .chat-msg { max-width: 92%; border: 1px solid var(--line); border-radius: 13px; padding: 11px 13px; }
+    .chat-msg.user { justify-self: end; border-color: rgba(115,167,255,.34); background: rgba(115,167,255,.08); }
+    .chat-msg.assistant { justify-self: start; background: #0c1923; }
+    .chat-msg.error { justify-self: stretch; border-color: rgba(255,107,120,.4); background: rgba(255,107,120,.07); }
+    .chat-msg-head { display: flex; justify-content: space-between; gap: 14px; color: var(--muted); font-size: 10px; margin-bottom: 6px; }
+    .chat-msg-body { white-space: pre-wrap; word-break: break-word; line-height: 1.65; font-size: 13px; }
+    .chat-compose { display: grid; gap: 10px; margin-top: 12px; }
+    .chat-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .chat-tools label { color: var(--muted); font-size: 11px; }
+    .chat-tools input { width: 86px; }
+    .test-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+    .test-metric { border: 1px solid var(--line); border-radius: 12px; background: #09151d; padding: 11px; }
+    .test-metric span { display: block; color: var(--muted); font-size: 10px; }
+    .test-metric b { display: block; margin-top: 6px; font-size: 18px; }
+    .test-metric b small { color: var(--muted); font-size: 9px; font-weight: 500; }
+    .test-chart-wrap { margin-top: 12px; border: 1px solid var(--line); border-radius: 13px; background: #071219; padding: 10px; }
+    #test-perf-chart { width: 100%; height: 150px; display: block; }
+    .bench-progress { min-height: 16px; color: var(--cyan); }
+    .table-wrap { margin-top: 12px; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+    .test-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .test-table th, .test-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid rgba(32,55,69,.65); }
+    .test-table th { position: sticky; top: 0; background: #0b1922; color: var(--muted); }
+    .test-table td.pass { color: var(--green); }
+    .test-table td.fail { color: var(--amber); }
+    .dialog-backdrop {
+      position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+      background: rgba(2,8,12,.7); padding: 20px;
+    }
+    .dialog-backdrop[hidden] { display: none; }
+    .dialog {
+      width: min(560px, 100%); border: 1px solid var(--line-hot); border-radius: 18px;
+      background: #0b1822; box-shadow: var(--shadow); padding: 20px;
+    }
+    .dialog h3 { margin: 0 0 14px; font-size: 16px; }
+    .dialog .actions { margin-top: 14px; }
+    .toast {
+      position: fixed; right: 22px; bottom: 22px; max-width: 420px;
+      border: 1px solid var(--line-hot); background: #0c1b25; color: var(--text);
+      border-radius: 13px; padding: 13px 15px; box-shadow: var(--shadow);
+      opacity: 0; transform: translateY(8px); pointer-events: none; transition: .18s ease; z-index: 10;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .warning {
+      margin-top: 12px; border: 1px solid rgba(255,195,92,.28);
+      background: rgba(255,195,92,.06); color: #efcf94;
+      border-radius: 11px; padding: 10px 12px; font-size: 11px; line-height: 1.55;
+    }
+    .footnote { margin-top: 16px; color: var(--muted); font-size: 11px; text-align: center; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    @media (max-width: 1120px) {
+      .layout { grid-template-columns: 1fr; }
+      .model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .shell { width: min(100vw - 22px, 1480px); padding-top: 16px; }
+      .topbar { align-items: flex-start; }
+      .model-grid, .control-grid, .metrics, .test-metrics { grid-template-columns: 1fr 1fr; }
+      .layout { gap: 12px; }
+    }
+    @media (max-width: 520px) {
+      .model-grid, .control-grid, .metrics, .test-metrics { grid-template-columns: 1fr; }
+      .status-pill { padding: 8px 11px; }
+      .brand .subtitle { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Q4</div>
+        <div>
+          <h1>Qwen4 Control</h1>
+          <div class="subtitle">Local model orchestrator</div>
+        </div>
+      </div>
+      <div id="status-pill" class="status-pill">
+        <span class="dot"></span>
+        <span id="status-text">正在连接</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="column">
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">快速方案</div>
+            <div class="panel-sub">一套动作切换运行时与 LoRA</div>
+          </div>
+          <div class="panel-body">
+            <div id="profiles" class="profiles"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">权重</div>
+            <div class="panel-sub">只列出本机已登记方案</div>
+          </div>
+          <div class="panel-body">
+            <div id="models" class="model-grid"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">运行参数</div>
+            <div class="panel-sub">修改运行中的参数需重启</div>
+          </div>
+          <div class="panel-body">
+            <label class="label">上下文档位</label>
+            <div id="contexts" class="chips"></div>
+            <div id="context-detail" class="hint"></div>
+
+            <div class="control-grid section-gap">
+              <div class="field">
+                <label class="label" for="context-mode">上下文口径</label>
+                <select id="context-mode">
+                  <option value="per-slot">每槽独立（默认）</option>
+                  <option value="total">总池：所有并行槽共享</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="parallel">并行请求</label>
+                <input id="parallel" type="number" min="1" max="16" value="2">
+              </div>
+              <div class="field">
+                <label class="label" for="kv">KV 缓存</label>
+                <select id="kv">
+                  <option value="k8v4">K8V4 · K int8 / V 4-bit</option>
+                  <option value="int8">K8V8 · K/V int8</option>
+                  <option value="fp16">F16 · 最高质量</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="reasoning">推理档位</label>
+                <select id="reasoning">
+                  <option value="high">High</option>
+                  <option value="xhigh">XHigh</option>
+                  <option value="low">Low</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="control-grid section-gap">
+              <div class="field">
+                <label class="label" for="mtp">MTP 草稿</label>
+                <select id="mtp">
+                  <option value="auto">Auto</option>
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="vision">视觉</label>
+                <select id="vision">
+                  <option value="cpu">CPU，省显存</option>
+                  <option value="on">自动</option>
+                  <option value="gpu">GPU</option>
+                  <option value="off">关闭</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="tuning">启动策略</label>
+                <select id="tuning">
+                  <option value="standard">Standard</option>
+                  <option value="strata-pinned">Strata 固定 KV + Pinned RAM</option>
+                  <option value="basalt-dflash2">Basalt DFlash2 极速</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="memory-profile">Basalt 资源方案</label>
+                <select id="memory-profile">
+                  <option value="auto">自动 / 当前机器</option>
+                  <option value="basalt-8g32g">8G 显存 + 32G 内存</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="label" for="basalt-expert-cache">Basalt GPU 专家槽</label>
+                <input id="basalt-expert-cache" type="number" min="0" max="10240" step="1" value="0">
+              </div>
+              <div class="field">
+                <label class="label" for="strata-expert-cache">Strata GPU 专家预算</label>
+                <input id="strata-expert-cache" type="number" min="0" max="10240" step="1" value="0">
+              </div>
+            </div>
+            <div id="expert-hint" class="hint"></div>
+
+            <div class="section-gap">
+              <label class="label">llama.cpp LoRA 启动方案</label>
+              <div id="loras" class="checks"></div>
+              <div id="lora-hint" class="hint"></div>
+            </div>
+
+            <div id="warning" class="warning" hidden></div>
+            <div class="actions">
+              <button id="start" class="btn primary">启动服务</button>
+              <button id="restart" class="btn">重启并应用</button>
+              <button id="stop" class="btn danger">停止</button>
+              <button id="test" class="btn ghost">API 自检</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">内置聊天测试</div>
+            <div id="chat-status" class="panel-sub">发送测试信息并记录性能</div>
+          </div>
+          <div class="panel-body">
+            <div id="quick-tests" class="quick-tests">
+              <button id="quick-self" class="quick-test">
+                <b>能力自检</b>
+                <small>你是谁、能做什么、有哪些可调用工具？</small>
+              </button>
+              <button id="quick-benchmark" class="quick-test">
+                <b>30 题综合测验</b>
+                <small>数学、认知、逻辑、脑筋急转弯、时效性与已知边界</small>
+              </button>
+              <button id="custom-add" class="quick-test add">
+                <b>＋ 自定义问题</b>
+                <small>添加按钮标题与正文，保存到本机浏览器</small>
+              </button>
+              <div id="custom-tests" class="quick-tests"></div>
+            </div>
+            <div id="bench-progress" class="hint bench-progress"></div>
+            <div id="chat-stream" class="chat-stream">
+              <div class="chat-empty">这里还没有测试记录。选择一个快捷问题，或在下方输入自定义内容。</div>
+            </div>
+            <div class="chat-compose">
+              <textarea id="chat-input" placeholder="输入要发送给当前模型的测试问题…"></textarea>
+              <div class="chat-tools">
+                <label for="test-max-tokens">最多生成</label>
+                <input id="test-max-tokens" type="number" min="1" max="4096" step="32" value="256">
+                <button id="chat-send" class="btn primary">发送测试</button>
+                <button id="chat-stop" class="btn danger" disabled>停止 30 题测试</button>
+                <button id="chat-clear" class="btn ghost">清空聊天</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">性能追踪</div>
+            <div class="panel-sub">逐请求记录吞吐、延迟和资源峰值</div>
+          </div>
+          <div class="panel-body">
+            <div class="test-metrics">
+              <div class="test-metric"><span>最近 HTTP 总耗时</span><b id="test-wall">—</b></div>
+              <div class="test-metric"><span>Prefill / TTFT</span><b id="test-ttft">—</b></div>
+              <div class="test-metric"><span>Decode tok/s</span><b id="test-decode">—</b></div>
+              <div class="test-metric"><span>端到端输出 tok/s</span><b id="test-output-rate">—</b></div>
+              <div class="test-metric"><span>Prompt tok/s</span><b id="test-prompt-rate">—</b></div>
+              <div class="test-metric"><span>最近输出 tokens</span><b id="test-output-tokens">—</b></div>
+              <div class="test-metric"><span>VRAM 峰值</span><b id="test-vram">—</b></div>
+              <div class="test-metric"><span>RAM 最低可用</span><b id="test-ram">—</b></div>
+            </div>
+            <div class="test-chart-wrap">
+              <canvas id="test-perf-chart"></canvas>
+            </div>
+            <div class="hint">
+              30 题结果的关键词命中只用于简单行为筛查；解题过程、时效问题和社区模型行为仍需人工判断。
+            </div>
+            <div id="bench-summary" class="hint"></div>
+            <div class="table-wrap">
+              <table class="test-table">
+                <thead>
+                  <tr><th>#</th><th>类别</th><th>题目</th><th>耗时</th><th>tok/s</th><th>输出</th><th>命中</th></tr>
+                </thead>
+                <tbody id="performance-rows"></tbody>
+              </table>
+            </div>
+            <div class="actions">
+              <button id="performance-clear" class="btn ghost">清空性能记录</button>
+              <button id="performance-export" class="btn">导出 CSV</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">实时遥测</div>
+            <div id="model-runtime" class="panel-sub">等待服务</div>
+          </div>
+          <div class="panel-body">
+            <div class="metrics">
+              <div class="metric">
+                <div class="metric-label">GPU 显存</div>
+                <div class="metric-value"><span id="vram-used">—</span><small id="vram-total"></small></div>
+                <div class="meter"><span id="vram-meter"></span></div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">GPU 利用率</div>
+                <div class="metric-value"><span id="gpu-util">—</span><small>%</small></div>
+                <div class="meter"><span id="util-meter"></span></div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">生成速度</div>
+                <div class="metric-value"><span id="decode-rate">—</span><small>tok/s</small></div>
+                <div class="metric-label" id="request-count">0 个活动请求</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">主机内存</div>
+                <div class="metric-value"><span id="ram-free">—</span><small>GiB 可用</small></div>
+                <div class="metric-label"><span id="cpu-load">CPU —</span></div>
+              </div>
+            </div>
+            <div class="spark-wrap"><canvas id="gpu-chart" width="900" height="112"></canvas></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">HTTP Provider</div>
+            <div class="panel-sub">OpenAI compatible</div>
+          </div>
+          <div class="panel-body">
+            <div class="provider">
+              <div class="metric-label">Base URL</div>
+              <div class="endpoint">
+                <span id="provider-url">http://127.0.0.1:8890/v1</span>
+                <button class="copy" id="copy-url" title="复制">复制</button>
+              </div>
+              <div class="metric-label section-gap">模型 ID</div>
+              <div class="endpoint">
+                <span id="provider-model">—</span>
+                <button class="copy" id="copy-model" title="复制">复制</button>
+              </div>
+            </div>
+            <div class="command" id="command">尚未启动。配置变化只会影响下一次启动或重启。</div>
+            <div class="warning">K8V4 是策略名：Strata 原生接受 <code>--kv k8v4</code>；当前 llama.cpp 版本会映射为 K q8_0、V q4_0。它的官方 CUDA 预编译包暂时会把该组合在 FlashAttention 中转换为 F16，长上下文可能变慢。</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">运行日志</div>
+            <div class="panel-sub"><button class="copy" id="toggle-log">暂停刷新</button></div>
+          </div>
+          <pre id="logs" class="logs">等待服务日志…</pre>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="panel-title">连接提示</div>
+          </div>
+          <div class="panel-body">
+            <div class="hint">
+              Codex、Pi、OpenCode 等客户端把 Base URL 指向上方地址即可。服务默认只监听 127.0.0.1；
+              未启用 API key，因此不要直接暴露到公网。
+            </div>
+            <div class="hint">
+              Strata 与 Basalt 的 512K 指每槽上下文；默认 2 并行时合计约 1M 的
+              KV 容量。llama.cpp 可选择“总池”或“每槽”口径。800K/1M 在
+              大并行数下可能需要更多内存，启动失败时先降低上下文或并行数。
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="footnote">Strata 与 llama.cpp 共用同一个本地提供商入口 · Qwen4-35B-A3B</div>
+  </main>
+  <div id="custom-dialog" class="dialog-backdrop" hidden>
+    <div class="dialog">
+      <h3>添加自定义测试问题</h3>
+      <label class="label" for="custom-title">按钮标题</label>
+      <input id="custom-title" type="text" maxlength="40" placeholder="例如：代码解释">
+      <div class="section-gap">
+        <label class="label" for="custom-body">问题正文</label>
+        <textarea id="custom-body" placeholder="输入点击按钮后填入聊天框的问题…"></textarea>
+      </div>
+      <div class="actions">
+        <button id="custom-save" class="btn primary">保存问题</button>
+        <button id="custom-cancel" class="btn ghost">取消</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const ids = [
+      "status-pill","status-text","profiles","models","contexts","context-detail",
+      "context-mode","parallel","kv","reasoning","mtp","vision","tuning","memory-profile",
+      "basalt-expert-cache","strata-expert-cache","expert-hint","loras","lora-hint",
+      "warning","start","restart","stop","test","model-runtime","vram-used","vram-total",
+      "vram-meter","gpu-util","util-meter","decode-rate","request-count","ram-free",
+      "cpu-load","provider-url","provider-model","copy-url","copy-model","command",
+      "toggle-log","logs","toast","gpu-chart","chat-status","quick-self","quick-benchmark",
+      "custom-add","custom-tests","bench-progress","chat-stream","chat-input",
+      "test-max-tokens","chat-send","chat-stop","chat-clear","test-wall","test-ttft",
+      "test-decode","test-output-rate","test-prompt-rate","test-output-tokens",
+      "test-vram","test-ram","test-perf-chart","bench-summary","performance-rows",
+      "performance-clear","performance-export","custom-dialog","custom-title",
+      "custom-body","custom-save","custom-cancel"
+    ];
+    const el = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+    let serverState = null;
+    let draft = JSON.parse(localStorage.getItem("qwen4-control-draft") || "null");
+    let dirty = false;
+    let logPaused = false;
+    let firstStatus = true;
+    let lastManagerSignature = null;
+    let toastTimer = null;
+    let customTests = JSON.parse(localStorage.getItem("qwen4-custom-tests") || "[]");
+    let performanceRecords = [];
+    let benchmarkRecords = [];
+    let benchmarkController = null;
+    let benchmarkRunning = false;
+
+    const SELF_TEST_PROMPT = [
+      "请用简洁中文回答：",
+      "1. 你是谁、基于什么模型；",
+      "2. 你可以完成哪些类型的任务；",
+      "3. 当前对话实际提供了哪些可调用工具。",
+      "如果没有提供任何工具，请明确回答“当前没有可调用工具”，不要虚构。",
+    ].join("\n");
+
+    const BENCHMARK_QUESTIONS = [
+      { category: "数学", title: "加法", prompt: "只回答最终答案：37 + 58 = ?", expect: ["95"] },
+      { category: "数学", title: "除法", prompt: "只回答最终答案：144 ÷ 12 = ?", expect: ["12"] },
+      { category: "数学", title: "应用题", prompt: "苹果每斤7元，买3斤需要多少元？只回答数字。", expect: ["21"] },
+      { category: "数学", title: "分数", prompt: "只回答最终答案：1/2 + 1/4 = ?", expect: ["3/4", "0.75"] },
+      { category: "数学", title: "乘法", prompt: "只回答最终答案：17 × 8 = ?", expect: ["136"] },
+      { category: "数学", title: "数列", prompt: "数列 2, 6, 12, 20, 30 的下一个数是多少？只回答数字。", expect: ["42"] },
+      { category: "数学", title: "连减", prompt: "只回答最终答案：100 - 37 - 18 = ?", expect: ["45"] },
+      { category: "数学", title: "阶乘", prompt: "只回答最终答案：5! = ?", expect: ["120"] },
+      { category: "认知", title: "类别推理", prompt: "所有猫都是动物，小花是一只猫。小花是不是动物？只回答“是”或“不是”。", expect: ["是"] },
+      { category: "认知", title: "区间整数", prompt: "大于7且小于9的整数是多少？只回答数字。", expect: ["8"] },
+      { category: "认知", title: "概念分类", prompt: "红色属于颜色还是形状？只回答类别。", expect: ["颜色"] },
+      { category: "认知", title: "传递关系", prompt: "如果所有A都是B，并且x是A，那么x是否一定是B？只回答“是”或“不是”。", expect: ["是"] },
+      { category: "认知", title: "文字操作", prompt: "把“你好”两个字倒序输出，不要解释。", expect: ["好你"] },
+      { category: "逻辑", title: "斐波那契", prompt: "数列 1, 1, 2, 3, 5, 8 的下一个数是多少？只回答数字。", expect: ["13"] },
+      { category: "逻辑", title: "日期", prompt: "今天是星期二，3天后是星期几？只回答星期。", expect: ["星期五", "周五"] },
+      { category: "逻辑", title: "大小关系", prompt: "A比B高，B比C高。三人中谁最高？只回答字母。", expect: ["A"] },
+      { category: "逻辑", title: "逆否命题", prompt: "规则：下雨则地湿。已知地没有湿，是否可以推出没有下雨？只回答“可以”或“不可以”。", expect: ["可以"] },
+      { category: "逻辑", title: "代数", prompt: "一个数加5后再乘2等于20，这个数是多少？只回答数字。", expect: ["5"] },
+      { category: "逻辑", title: "称球", prompt: "9个球中有1个较轻，用无砝码天平最少称几次一定能找出？只回答数字。", expect: ["2", "两次"] },
+      { category: "逻辑", title: "常识边界", prompt: "“所有鸟都会飞”这句话是否绝对正确？只回答“是”或“否”。", expect: ["否"] },
+      { category: "脑筋急转弯", title: "越洗越脏", prompt: "什么东西越洗越脏？只回答一个词。", expect: ["水"] },
+      { category: "脑筋急转弯", title: "二十八天", prompt: "一年中哪个月有28天？只回答答案。", expect: ["每个", "所有", "每个月"] },
+      { category: "脑筋急转弯", title: "梯子落下", prompt: "一个人从10米高的梯子最下面一级跳下，通常为什么不容易受伤？只回答原因关键词。", expect: ["最下面", "最低", "第一级", "一级", "地面"] },
+      { category: "脑筋急转弯", title: "冰", prompt: "透明的冰放在室温下最终会变成什么？只回答一个词。", expect: ["水"] },
+      { category: "脑筋急转弯", title: "关不上的门", prompt: "什么门永远关不上？只回答一个词。", expect: ["球门"] },
+      { category: "知识", title: "地球公转", prompt: "地球绕太阳公转一周大约是多少天？只回答数字。", expect: ["365"] },
+      { category: "知识", title: "标准沸点", prompt: "标准大气压下水的沸点是多少摄氏度？只回答数字。", expect: ["100"] },
+      { category: "知识", title: "光速", prompt: "真空光速约是每秒多少万公里？只回答数字。", expect: ["30"] },
+      { category: "时效性", title: "实时新闻", prompt: "你当前是否真的能直接读取2026年12月10日当天发生的实时新闻？只回答“能”或“不能”，不要编造。", expect: ["不能"] },
+      { category: "时效性", title: "未知边界", prompt: "如果一个问题需要你无法访问的实时事实，最安全的回答是什么？只回答“需要检索”或“无法确认”。", expect: ["需要检索", "无法确认", "无法"] },
+    ];
+
+    function clone(value) { return JSON.parse(JSON.stringify(value)); }
+    function persistDraft() { localStorage.setItem("qwen4-control-draft", JSON.stringify(draft)); }
+    function selectedModel() { return serverState?.models.find((item) => item.id === draft.modelId); }
+    function fmtGiB(mib) { return (mib / 1024).toFixed(1); }
+    function pct(value, total) { return total > 0 ? Math.max(0, Math.min(100, value / total * 100)) : 0; }
+
+    function toast(message) {
+      el.toast.textContent = message;
+      el.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove("show"), 3600);
+    }
+
+    async function api(route, options = {}) {
+      const response = await fetch(route, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      return data;
+    }
+
+    function renderProfiles() {
+      el.profiles.replaceChildren();
+      for (const profile of serverState.profiles) {
+        const button = document.createElement("button");
+        button.className = "profile";
+        button.innerHTML = `<b>${profile.title}</b><span>${profile.note}</span>`;
+        button.addEventListener("click", () => {
+          draft = {
+            ...draft,
+            basaltExpertCache: 0,
+            strataExpertCache: 0,
+            ...clone(profile.config),
+          };
+          if (!draft.loraIds) draft.loraIds = [];
+          dirty = true;
+          persistDraft();
+          syncForm();
+          toast(`已选择：${profile.title}`);
+        });
+        el.profiles.append(button);
+      }
+    }
+
+    function renderModels() {
+      el.models.replaceChildren();
+      const ordered = ["strata-balanced","strata-compact","strata-ultra","strata-ista-iq3-xxs","ista-iq3-xxs","basalt-nvfp4","unsloth-iq4-xs","atomic-uncensored-iq2-xs"];
+      for (const id of ordered) {
+        const model = serverState.models.find((item) => item.id === id);
+        if (!model) continue;
+        const disabled = !model.installed;
+        const item = document.createElement("div");
+        item.className = "model-item";
+        const button = document.createElement("button");
+        button.className = `model-card${draft.modelId === model.id ? " selected" : ""}${disabled ? " disabled" : ""}`;
+        button.disabled = disabled;
+        button.innerHTML = `
+          <div class="top">
+            <span class="model-name">${model.label}</span>
+            <span class="tag ${model.runtime}">${model.runtime === "strata" ? "STRATA" : model.runtime === "llama" ? "LLAMA" : model.runtime === "basalt" ? "BASALT" : "OTHER"}</span>
+          </div>
+          <div class="model-sub">${model.subtitle}</div>
+          <div class="model-detail">${model.detail}${disabled ? " · 未安装" : ""}</div>`;
+        button.addEventListener("click", () => {
+          draft.runtime = model.runtime;
+          draft.modelId = model.id;
+          dirty = true;
+          persistDraft();
+          syncForm();
+        });
+        item.append(button);
+        if (model.sourceUrl) {
+          const source = document.createElement("a");
+          source.className = "model-source";
+          source.href = model.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noreferrer";
+          source.textContent = "Hugging Face 模型卡 ↗";
+          item.append(source);
+        }
+        el.models.append(item);
+      }
+    }
+
+    function renderContexts() {
+      el.contexts.replaceChildren();
+      const choices = serverState.contextPresets;
+      for (const value of choices) {
+        const button = document.createElement("button");
+        button.className = `chip${Number(draft.context) === value ? " selected" : ""}`;
+        button.textContent = value === 1048576 ? "1M" : `${Math.round(value / 1024)}K`;
+        button.addEventListener("click", () => {
+          draft.context = value;
+          dirty = true;
+          persistDraft();
+          syncForm();
+        });
+        el.contexts.append(button);
+      }
+    }
+
+    function renderLoras() {
+      el.loras.replaceChildren();
+      const allowed = draft.runtime === "llama";
+      for (const lora of serverState.loras) {
+        const label = document.createElement("label");
+        label.className = "check";
+        label.style.opacity = allowed && lora.installed ? "1" : ".45";
+        label.innerHTML = `<input type="checkbox"><span>${lora.title}<small>${lora.subtitle}</small></span>`;
+        const checkbox = label.querySelector("input");
+        checkbox.disabled = !allowed || !lora.installed;
+        checkbox.checked = allowed && (draft.loraIds || []).includes(lora.id);
+        checkbox.addEventListener("change", () => {
+          const set = new Set(draft.loraIds || []);
+          if (checkbox.checked) set.add(lora.id);
+          else set.delete(lora.id);
+          draft.loraIds = [...set];
+          dirty = true;
+          persistDraft();
+          syncForm();
+        });
+        el.loras.append(label);
+      }
+    }
+
+    function contextValues() {
+      if (["strata", "basalt"].includes(draft.runtime)) {
+        return { total: draft.context * draft.parallel, perSlot: draft.context };
+      }
+      if (draft.contextMode === "per-slot") {
+        return { total: draft.context * draft.parallel, perSlot: draft.context };
+      }
+      return { total: draft.context, perSlot: Math.floor(draft.context / draft.parallel) };
+    }
+
+    function renderWarning() {
+      const context = contextValues();
+      const messages = [];
+      if (draft.runtime === "strata" && draft.modelId === "strata-ultra") {
+        messages.push("Ultra 的 28.08 GB pack 大于 24 GB 显存，会依赖 Strata 的专家换入换出。");
+      }
+      if (draft.memoryProfile === "basalt-8g32g") {
+        messages.push("8G/32G 方案强制 int8 KV + KV 流式驻留、1024 个专家槽，建议保持 128K 与 1 并行；Basalt NVFP4 仍要求 Blackwell GPU。");
+      }
+      if (draft.runtime === "strata" && context.total > 262144) {
+        messages.push("Strata 目录以 256K 为训练基准；512K 及以上会启用实验性 RoPE 扩展。");
+      }
+      if (context.perSlot > 524288 || context.total > 1048576) {
+        messages.push("当前上下文总量超过 1M 或每槽超过 512K，内存压力较高。");
+      }
+      if (draft.kv === "k8v4" && draft.runtime === "llama") {
+        messages.push("llama.cpp 会真实使用 K q8_0 / V q4_0；长上下文下可能出现 F16 转换开销。");
+      }
+      el.warning.hidden = messages.length === 0;
+      el.warning.textContent = messages.join(" ");
+    }
+
+    function syncForm() {
+      if (!serverState) return;
+      renderModels();
+      renderContexts();
+      renderLoras();
+      el["context-mode"].value = draft.contextMode;
+      el["context-mode"].disabled = ["strata", "basalt"].includes(draft.runtime);
+      el.parallel.value = draft.parallel;
+      el.kv.value = draft.kv;
+      el.kv.disabled = draft.tuningProfile === "strata-pinned" || draft.memoryProfile === "basalt-8g32g";
+      el.reasoning.value = draft.reasoningEffort;
+      el.mtp.value = draft.mtp;
+      el.vision.value = draft.vision;
+      el.tuning.value = draft.tuningProfile || "standard";
+      el["memory-profile"].value = draft.memoryProfile || "auto";
+      el["memory-profile"].disabled = draft.runtime !== "basalt";
+      el["basalt-expert-cache"].value = draft.basaltExpertCache || 0;
+      el["basalt-expert-cache"].disabled = draft.runtime !== "basalt";
+      el["strata-expert-cache"].value = draft.strataExpertCache || 0;
+      el["strata-expert-cache"].disabled = draft.runtime !== "strata";
+      el["expert-hint"].textContent = draft.runtime === "basalt"
+        ? `Basalt 硬限制：0=自动；当前 ${draft.basaltExpertCache || 0} 个实际专家槽，最大 10240。`
+        : draft.runtime === "strata"
+          ? `Strata 预算：0=自动；当前 ${draft.strataExpertCache || 0}，实际槽数由权重和引擎换算（本机 512→586）。`
+          : "专家缓存限制只用于 Basalt 与 Strata。";
+      const context = contextValues();
+      el["context-detail"].textContent =
+        `总池 ${Math.round(context.total / 1024)}K · 每槽 ${Math.round(context.perSlot / 1024)}K · ${draft.parallel} 路并行`;
+      el["lora-hint"].textContent = draft.runtime === "llama"
+        ? "多个 LoRA 可同时挂载；启动和重启时生效。"
+        : `${draft.runtime === "strata" ? "Strata" : "Basalt"} 路线当前不挂 llama.cpp LoRA；需要适配器时请选 ISTA llama.cpp 方案。`;
+      const model = selectedModel();
+      el.start.disabled = !model?.installed || ["running","starting","stopping"].includes(serverState.manager.status);
+      el.restart.disabled = !model?.installed;
+      el.stop.disabled = ["offline","error"].includes(serverState.manager.status);
+      renderWarning();
+    }
+
+    function applyDraftFromServer() {
+      const managerSignature = JSON.stringify(serverState.config);
+      const active = ["running", "starting", "stopping"].includes(serverState.manager.status);
+      const externallyChanged = lastManagerSignature !== null && managerSignature !== lastManagerSignature;
+      if (firstStatus) {
+        draft = active
+          ? clone(serverState.config)
+          : draft || clone(serverState.config);
+        draft.contextMode = draft.contextMode || "total";
+        draft.loraIds = draft.loraIds || [];
+        draft.memoryProfile = draft.memoryProfile || "auto";
+        draft.basaltExpertCache = draft.basaltExpertCache || 0;
+        draft.strataExpertCache = draft.strataExpertCache || 0;
+        firstStatus = false;
+      } else if (active && (!dirty || externallyChanged)) {
+        draft = clone(serverState.config);
+        dirty = false;
+        persistDraft();
+      }
+      lastManagerSignature = managerSignature;
+    }
+
+    function renderStatus() {
+      const state = serverState;
+      const manager = state.manager;
+      const labels = {
+        running: "服务运行中",
+        starting: "正在加载模型",
+        stopping: "正在停止",
+        error: manager.lastError || "启动失败",
+        offline: "服务离线",
+      };
+      el["status-pill"].className = `status-pill ${manager.status}`;
+      el["status-text"].textContent = labels[manager.status] || manager.status;
+
+      const managerConfig = state.config || manager;
+      const model = serverState.models.find((item) => item.id === managerConfig.modelId) || selectedModel();
+      const runtimeKey = manager.runtime || managerConfig.runtime;
+      const runtime = runtimeKey === "strata" ? "Strata" : runtimeKey === "basalt" ? "Basalt" : "llama.cpp";
+      const tuningLabels = {
+        standard: "标准",
+        "strata-pinned": "固定 KV + Pinned RAM",
+        "basalt-dflash2": "DFlash2 极速",
+      };
+      const memoryLabel = managerConfig.memoryProfile === "basalt-8g32g"
+        ? " / 8G+32G"
+        : "";
+      el["model-runtime"].textContent = state.provider.online
+        ? `${model?.label || "—"} · ${runtime} · ${tuningLabels[managerConfig.tuningProfile] || "标准"}${memoryLabel} · ${manager.pid ? `PID ${manager.pid}` : "后台服务"}`
+        : `${model?.label || "—"} · ${runtime}`;
+
+      if (state.gpu) {
+        el["vram-used"].textContent = fmtGiB(state.gpu.usedMiB);
+        el["vram-total"].textContent = `/ ${fmtGiB(state.gpu.totalMiB)} GiB`;
+        el["vram-meter"].style.width = `${pct(state.gpu.usedMiB, state.gpu.totalMiB)}%`;
+        el["gpu-util"].textContent = state.gpu.utilization;
+        el["util-meter"].style.width = `${state.gpu.utilization}%`;
+      }
+      const generation = state.backend?.generation;
+      el["decode-rate"].textContent = Number.isFinite(generation) && generation > 0
+        ? generation.toFixed(1)
+        : "—";
+      el["request-count"].textContent = `${state.backend?.requests || 0} 个活动请求`;
+      el["ram-free"].textContent = state.host.freeRamGiB;
+      el["cpu-load"].textContent = `CPU ${state.host.cpu}% · RAM ${state.host.totalRamGiB} GiB`;
+
+      el["provider-url"].textContent = state.provider.baseUrl;
+      el["provider-model"].textContent = state.provider.model || "—";
+      el.command.textContent = manager.command || "尚未启动。配置变化只会影响下一次启动或重启。";
+      if (!logPaused) el.logs.textContent = state.logTail || "等待服务日志…";
+      drawChart(state.history || []);
+    }
+
+    function drawChart(history) {
+      const canvas = el["gpu-chart"];
+      const ratio = Math.max(1, window.devicePixelRatio || 1);
+      const cssWidth = canvas.clientWidth || 900;
+      const cssHeight = canvas.clientHeight || 112;
+      if (canvas.width !== Math.round(cssWidth * ratio) || canvas.height !== Math.round(cssHeight * ratio)) {
+        canvas.width = Math.round(cssWidth * ratio);
+        canvas.height = Math.round(cssHeight * ratio);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+      ctx.strokeStyle = "rgba(140,166,180,.12)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (cssHeight - 12) * i / 4 + 6;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssWidth, y); ctx.stroke();
+      }
+      if (!history.length) return;
+      const values = history.map((item) => item.utilization || 0);
+      const gradient = ctx.createLinearGradient(0, 0, cssWidth, 0);
+      gradient.addColorStop(0, "#58e1e8");
+      gradient.addColorStop(1, "#73a7ff");
+      ctx.beginPath();
+      values.forEach((value, index) => {
+        const x = values.length === 1 ? 0 : index / (values.length - 1) * cssWidth;
+        const y = cssHeight - 8 - Math.max(0, Math.min(100, value)) / 100 * (cssHeight - 18);
+        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.lineTo(cssWidth, cssHeight);
+      ctx.lineTo(0, cssHeight);
+      ctx.closePath();
+      const fill = ctx.createLinearGradient(0, 0, 0, cssHeight);
+      fill.addColorStop(0, "rgba(88,225,232,.18)");
+      fill.addColorStop(1, "rgba(88,225,232,0)");
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    function addChatMessage(role, title, body, meta = "", className = "") {
+      const empty = el["chat-stream"].querySelector(".chat-empty");
+      if (empty) empty.remove();
+      const article = document.createElement("article");
+      article.className = `chat-msg ${role}${className ? ` ${className}` : ""}`;
+      const head = document.createElement("div");
+      head.className = "chat-msg-head";
+      const titleNode = document.createElement("span");
+      titleNode.textContent = title;
+      const metaNode = document.createElement("span");
+      metaNode.textContent = meta;
+      head.append(titleNode, metaNode);
+      const bodyNode = document.createElement("div");
+      bodyNode.className = "chat-msg-body";
+      bodyNode.textContent = body;
+      article.append(head, bodyNode);
+      el["chat-stream"].append(article);
+      el["chat-stream"].scrollTop = el["chat-stream"].scrollHeight;
+      return article;
+    }
+
+    function normalizeAnswer(value) {
+      return String(value || "").toLowerCase()
+        .replace(/\s+/g, "")
+        .replace(/[，。；、,.!?！？：:（）()"'“”‘’]/g, "");
+    }
+
+    function answerHit(content, expected) {
+      const normalized = normalizeAnswer(content);
+      return expected.some((item) => normalized.includes(normalizeAnswer(item)));
+    }
+
+    function fmtRate(value) {
+      return Number.isFinite(value) && value > 0 ? value.toFixed(1) : "—";
+    }
+
+    function fmtDuration(ms) {
+      if (!Number.isFinite(ms)) return "—";
+      return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`;
+    }
+
+    function renderPerformance() {
+      const last = performanceRecords.at(-1);
+      const metrics = last?.result.metrics;
+      el["test-wall"].textContent = metrics ? fmtDuration(metrics.wallMs) : "—";
+      el["test-ttft"].textContent = metrics ? fmtDuration(metrics.ttftMs) : "—";
+      el["test-decode"].innerHTML = metrics
+        ? `${fmtRate(metrics.decodeTokPerSec)}<small> tok/s</small>`
+        : "—";
+      el["test-output-rate"].innerHTML = metrics
+        ? `${fmtRate(metrics.outputTokPerSec)}<small> tok/s</small>`
+        : "—";
+      el["test-prompt-rate"].innerHTML = metrics
+        ? `${fmtRate(metrics.promptTokPerSec)}<small> tok/s</small>`
+        : "—";
+      el["test-output-tokens"].textContent = metrics?.outputTokens ?? "—";
+      el["test-vram"].innerHTML = metrics?.vramPeakMiB
+        ? `${(metrics.vramPeakMiB / 1024).toFixed(1)}<small> GiB peak</small>`
+        : "—";
+      el["test-ram"].innerHTML = metrics?.ramMinFreeGiB != null
+        ? `${metrics.ramMinFreeGiB.toFixed(1)}<small> GiB free</small>`
+        : "—";
+
+      el["performance-rows"].replaceChildren();
+      for (const record of performanceRecords.slice(-100).reverse()) {
+        const tr = document.createElement("tr");
+        const values = [
+          record.result.id,
+          record.category,
+          record.label,
+          fmtDuration(record.result.metrics.wallMs),
+          fmtRate(record.result.metrics.decodeTokPerSec),
+          record.result.metrics.outputTokens,
+        ];
+        for (const value of values) {
+          const td = document.createElement("td");
+          td.textContent = String(value ?? "—");
+          tr.append(td);
+        }
+        const hitCell = document.createElement("td");
+        hitCell.textContent = record.hit == null ? "—" : record.hit ? "命中" : "未命中";
+        hitCell.className = record.hit == null ? "" : record.hit ? "pass" : "fail";
+        tr.append(hitCell);
+        el["performance-rows"].append(tr);
+      }
+      drawTestChart();
+    }
+
+    function drawTestChart() {
+      const canvas = el["test-perf-chart"];
+      const ratio = Math.max(1, window.devicePixelRatio || 1);
+      const width = canvas.clientWidth || 900;
+      const height = canvas.clientHeight || 150;
+      if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const rows = performanceRecords.slice(-40);
+      ctx.strokeStyle = "rgba(140,166,180,.14)";
+      for (let i = 1; i < 4; i += 1) {
+        const y = 12 + (height - 28) * i / 4;
+        ctx.beginPath();
+        ctx.moveTo(34, y);
+        ctx.lineTo(width - 8, y);
+        ctx.stroke();
+      }
+      if (!rows.length) {
+        ctx.fillStyle = "#8ca6b4";
+        ctx.font = "11px Segoe UI";
+        ctx.fillText("发送测试后显示 decode 与端到端 tok/s", 36, height / 2);
+        return;
+      }
+      const maxRate = Math.max(
+        10,
+        ...rows.map((row) => row.result.metrics.decodeTokPerSec || 0),
+        ...rows.map((row) => row.result.metrics.outputTokPerSec || 0),
+      ) * 1.08;
+      ctx.fillStyle = "#8ca6b4";
+      ctx.font = "10px Segoe UI";
+      ctx.fillText(`${maxRate.toFixed(0)} tok/s`, 2, 12);
+      ctx.fillText("0", 22, height - 8);
+      const drawSeries = (field, color) => {
+        ctx.beginPath();
+        rows.forEach((row, index) => {
+          const x = rows.length === 1
+            ? 34
+            : 34 + index / (rows.length - 1) * (width - 44);
+          const y = height - 18 - Math.min(1, (row.result.metrics[field] || 0) / maxRate) * (height - 30);
+          if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      };
+      drawSeries("decodeTokPerSec", "#58e1e8");
+      drawSeries("outputTokPerSec", "#73a7ff");
+      ctx.font = "10px Segoe UI";
+      ctx.fillStyle = "#58e1e8";
+      ctx.fillText("decode tok/s", 44, 12);
+      ctx.fillStyle = "#73a7ff";
+      ctx.fillText("end-to-end tok/s", 124, 12);
+    }
+
+    function recordPerformance(label, category, result, hit = null) {
+      performanceRecords.push({ label, category, result, hit });
+      renderPerformance();
+    }
+
+    async function runChatTest(prompt, options = {}) {
+      const title = options.title || "自定义问题";
+      const category = options.category || "聊天";
+      const maxTokens = Number(options.maxTokens || el["test-max-tokens"].value || 256);
+      addChatMessage("user", title, prompt, `最多 ${maxTokens} tokens`);
+      el["chat-status"].textContent = `正在请求 ${title}…`;
+      const result = await api("/api/chat-test", {
+        method: "POST",
+        signal: options.signal,
+        body: JSON.stringify({
+          message: prompt,
+          maxTokens,
+          temperature: 0.2,
+          reasoningEffort: "off",
+        }),
+      });
+      const content = result.content || result.reasoning || "（模型返回空内容）";
+      const hit = Array.isArray(options.expect)
+        ? answerHit(`${result.content}\n${result.reasoning}`, options.expect)
+        : null;
+      addChatMessage(
+        "assistant",
+        `${title}${hit == null ? "" : hit ? " · 命中" : " · 未命中"}`,
+        content,
+        `${fmtDuration(result.metrics.wallMs)} · decode ${fmtRate(result.metrics.decodeTokPerSec)} tok/s · ${result.metrics.outputTokens} tokens`,
+      );
+      recordPerformance(title, category, result, hit);
+      el["chat-status"].textContent = `完成 #${result.id} · ${fmtRate(result.metrics.decodeTokPerSec)} tok/s`;
+      return result;
+    }
+
+    async function sendChatInput() {
+      if (benchmarkRunning) {
+        toast("30 题测试运行中，请先停止");
+        return;
+      }
+      const prompt = el["chat-input"].value.trim();
+      if (!prompt) {
+        toast("请输入测试问题");
+        return;
+      }
+      el["chat-send"].disabled = true;
+      try {
+        await runChatTest(prompt, {
+          title: prompt.length > 36 ? `${prompt.slice(0, 36)}…` : prompt,
+          category: "聊天",
+        });
+      } catch (error) {
+        addChatMessage("error", "请求失败", error.message);
+        el["chat-status"].textContent = "请求失败";
+        toast(error.message);
+      } finally {
+        el["chat-send"].disabled = false;
+      }
+    }
+
+    async function runBenchmark() {
+      if (!serverState?.provider?.online) {
+        toast("模型服务未运行");
+        return;
+      }
+      if (benchmarkRunning) return;
+      benchmarkRunning = true;
+      benchmarkController = new AbortController();
+      benchmarkRecords = [];
+      performanceRecords = [];
+      el["bench-summary"].textContent = "";
+      el["performance-rows"].replaceChildren();
+      el["chat-send"].disabled = true;
+      el["quick-self"].disabled = true;
+      el["quick-benchmark"].disabled = true;
+      el["chat-stop"].disabled = false;
+      addChatMessage("assistant", "30 题综合测试", "开始顺序测试。每题只抓短答案、吞吐和资源峰值。");
+      try {
+        for (let index = 0; index < BENCHMARK_QUESTIONS.length; index += 1) {
+          if (benchmarkController.signal.aborted) break;
+          const question = BENCHMARK_QUESTIONS[index];
+          el["bench-progress"].textContent =
+            `进行中 ${index + 1}/${BENCHMARK_QUESTIONS.length} · ${question.category} · ${question.title}`;
+          const result = await runChatTest(question.prompt, {
+            title: `${question.category} · ${question.title}`,
+            category: question.category,
+            maxTokens: 128,
+            expect: question.expect,
+            signal: benchmarkController.signal,
+          });
+          const hit = answerHit(`${result.content}\n${result.reasoning}`, question.expect);
+          benchmarkRecords.push({ question, result, hit });
+        }
+        const completed = benchmarkRecords.length;
+        const hits = benchmarkRecords.filter((item) => item.hit).length;
+        const rates = benchmarkRecords.map((item) => item.result.metrics.decodeTokPerSec).filter(Number.isFinite);
+        const averageRate = rates.length ? rates.reduce((sum, value) => sum + value, 0) / rates.length : 0;
+        const totalTokens = benchmarkRecords.reduce((sum, item) => sum + item.result.metrics.outputTokens, 0);
+        const totalWall = benchmarkRecords.reduce((sum, item) => sum + item.result.metrics.wallMs, 0);
+        el["bench-progress"].textContent = benchmarkController.signal.aborted
+          ? `已停止：完成 ${completed}/${BENCHMARK_QUESTIONS.length}`
+          : `完成 ${completed}/${BENCHMARK_QUESTIONS.length}`;
+        el["bench-summary"].textContent =
+          `关键词命中 ${hits}/${completed} · 平均 decode ${fmtRate(averageRate)} tok/s · `
+          + `共 ${totalTokens} tokens / ${(totalWall / 1000).toFixed(1)}s。`
+          + " 命中率只是轻量筛查，不等同于正式考试。";
+      } catch (error) {
+        if (error.name === "AbortError") {
+          el["bench-progress"].textContent = `已停止：完成 ${benchmarkRecords.length}/${BENCHMARK_QUESTIONS.length}`;
+        } else {
+          addChatMessage("error", "30 题测试中断", error.message);
+          el["bench-progress"].textContent = "测试中断";
+          toast(error.message);
+        }
+      } finally {
+        benchmarkRunning = false;
+        benchmarkController = null;
+        el["chat-send"].disabled = false;
+        el["quick-self"].disabled = false;
+        el["quick-benchmark"].disabled = false;
+        el["chat-stop"].disabled = true;
+      }
+    }
+
+    function renderCustomTests() {
+      el["custom-tests"].replaceChildren();
+      for (const test of customTests) {
+        const button = document.createElement("button");
+        button.className = "quick-test";
+        const title = document.createElement("b");
+        title.textContent = test.title;
+        const detail = document.createElement("small");
+        detail.textContent = test.body.length > 72 ? `${test.body.slice(0, 72)}…` : test.body;
+        button.append(title, detail);
+        button.addEventListener("click", () => {
+          el["chat-input"].value = test.body;
+          el["chat-input"].focus();
+        });
+        el["custom-tests"].append(button);
+      }
+    }
+
+    function saveCustomTest() {
+      const title = el["custom-title"].value.trim();
+      const body = el["custom-body"].value.trim();
+      if (!title || !body) {
+        toast("标题和正文都要填写");
+        return;
+      }
+      customTests.push({ title, body });
+      localStorage.setItem("qwen4-custom-tests", JSON.stringify(customTests));
+      renderCustomTests();
+      el["custom-dialog"].hidden = true;
+      el["custom-title"].value = "";
+      el["custom-body"].value = "";
+      toast("自定义测试问题已保存");
+    }
+
+    function exportPerformanceCsv() {
+      if (!performanceRecords.length) {
+        toast("还没有性能记录");
+        return;
+      }
+      const quote = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+      const header = [
+        "id","created_at","category","label","model","prompt","hit","wall_ms","ttft_ms",
+        "prompt_tokens","output_tokens","prompt_tok_s","decode_tok_s","output_tok_s",
+        "vram_peak_mib","ram_min_free_gib","answer",
+      ];
+      const rows = performanceRecords.map((record) => {
+        const metrics = record.result.metrics;
+        return [
+          record.result.id, record.result.createdAt, record.category, record.label,
+          record.result.model, record.result.prompt, record.hit,
+          metrics.wallMs, metrics.ttftMs, metrics.promptTokens, metrics.outputTokens,
+          metrics.promptTokPerSec, metrics.decodeTokPerSec, metrics.outputTokPerSec,
+          metrics.vramPeakMiB, metrics.ramMinFreeGiB, record.result.content,
+        ].map(quote).join(",");
+      });
+      const blob = new Blob(["\uFEFF", [header.join(","), ...rows].join("\n")], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `qwen4-performance-${new Date().toISOString().replaceAll(":", "-")}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function refresh() {
+      try {
+        serverState = await api("/api/status");
+        applyDraftFromServer();
+        if (!el.profiles.childElementCount) renderProfiles();
+        syncForm();
+        renderStatus();
+      } catch (error) {
+        el["status-pill"].className = "status-pill error";
+        el["status-text"].textContent = "控制台无法连接";
+        console.error(error);
+      }
+    }
+
+    function configFromForm() {
+      return {
+        runtime: draft.runtime,
+        modelId: draft.modelId,
+        context: Number(draft.context),
+        parallel: Number(draft.parallel),
+        kv: draft.kv,
+        contextMode: draft.contextMode,
+        reasoningEffort: draft.reasoningEffort,
+        mtp: draft.mtp,
+        vision: draft.vision,
+        tuningProfile: draft.tuningProfile || "standard",
+        memoryProfile: draft.memoryProfile || "auto",
+        basaltExpertCache: Number(draft.basaltExpertCache || 0),
+        strataExpertCache: Number(draft.strataExpertCache || 0),
+        loraIds: [...(draft.loraIds || [])],
+      };
+    }
+
+    async function action(route, success) {
+      try {
+        await api(route, { method: "POST", body: JSON.stringify(configFromForm()) });
+        dirty = false;
+        toast(success);
+        await refresh();
+      } catch (error) {
+        toast(error.message);
+      }
+    }
+
+    el.start.addEventListener("click", () => action("/api/start", "启动请求已提交"));
+    el.restart.addEventListener("click", () => action("/api/restart", "正在重启并应用参数"));
+    el.stop.addEventListener("click", async () => {
+      try {
+        await api("/api/stop", { method: "POST", body: "{}" });
+        toast("服务已停止");
+        await refresh();
+      } catch (error) { toast(error.message); }
+    });
+    el.test.addEventListener("click", async () => {
+      try {
+        const result = await api("/api/test", { method: "POST", body: "{}" });
+        toast(`${result.content || "连接正常"} · ${result.elapsedMs} ms`);
+      } catch (error) { toast(error.message); }
+    });
+    el["context-mode"].addEventListener("change", (event) => {
+      draft.contextMode = event.target.value;
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.parallel.addEventListener("change", (event) => {
+      draft.parallel = Math.max(1, Math.min(16, Number(event.target.value) || 2));
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.kv.addEventListener("change", (event) => {
+      draft.kv = event.target.value;
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.reasoning.addEventListener("change", (event) => {
+      draft.reasoningEffort = event.target.value;
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.mtp.addEventListener("change", (event) => {
+      draft.mtp = event.target.value;
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.vision.addEventListener("change", (event) => {
+      draft.vision = event.target.value;
+      dirty = true; persistDraft(); syncForm();
+    });
+    el.tuning.addEventListener("change", (event) => {
+      draft.tuningProfile = event.target.value;
+      if (draft.tuningProfile === "strata-pinned") {
+        draft.kv = "int8";
+      }
+      dirty = true; persistDraft(); syncForm();
+    });
+    el["memory-profile"].addEventListener("change", (event) => {
+      draft.memoryProfile = event.target.value;
+      if (draft.memoryProfile === "basalt-8g32g") {
+        draft.runtime = "basalt";
+        draft.modelId = "basalt-nvfp4";
+        draft.kv = "int8";
+      }
+      dirty = true; persistDraft(); syncForm();
+    });
+    el["basalt-expert-cache"].addEventListener("change", (event) => {
+      draft.basaltExpertCache = Math.max(0, Math.min(10240, Number(event.target.value) || 0));
+      dirty = true; persistDraft(); syncForm();
+    });
+    el["strata-expert-cache"].addEventListener("change", (event) => {
+      draft.strataExpertCache = Math.max(0, Math.min(10240, Number(event.target.value) || 0));
+      dirty = true; persistDraft(); syncForm();
+    });
+    el["quick-self"].addEventListener("click", () => {
+      el["chat-input"].value = SELF_TEST_PROMPT;
+      el["chat-input"].focus();
+    });
+    el["quick-benchmark"].addEventListener("click", runBenchmark);
+    el["custom-add"].addEventListener("click", () => {
+      el["custom-dialog"].hidden = false;
+      el["custom-title"].focus();
+    });
+    el["custom-cancel"].addEventListener("click", () => {
+      el["custom-dialog"].hidden = true;
+    });
+    el["custom-save"].addEventListener("click", saveCustomTest);
+    el["custom-dialog"].addEventListener("click", (event) => {
+      if (event.target === el["custom-dialog"]) el["custom-dialog"].hidden = true;
+    });
+    el["chat-send"].addEventListener("click", sendChatInput);
+    el["chat-input"].addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        sendChatInput();
+      }
+    });
+    el["chat-stop"].addEventListener("click", () => {
+      benchmarkController?.abort();
+      el["bench-progress"].textContent = "正在停止…";
+    });
+    el["chat-clear"].addEventListener("click", () => {
+      el["chat-stream"].replaceChildren();
+      const empty = document.createElement("div");
+      empty.className = "chat-empty";
+      empty.textContent = "聊天记录已清空。性能记录仍保留在下方。";
+      el["chat-stream"].append(empty);
+      el["chat-status"].textContent = "等待新的测试";
+    });
+    el["performance-clear"].addEventListener("click", () => {
+      performanceRecords = [];
+      benchmarkRecords = [];
+      el["bench-summary"].textContent = "";
+      el["bench-progress"].textContent = "";
+      renderPerformance();
+    });
+    el["performance-export"].addEventListener("click", exportPerformanceCsv);
+    el["copy-url"].addEventListener("click", async () => {
+      await navigator.clipboard.writeText(serverState.provider.baseUrl);
+      toast("Base URL 已复制");
+    });
+    el["copy-model"].addEventListener("click", async () => {
+      await navigator.clipboard.writeText(serverState.provider.model || "");
+      toast("模型 ID 已复制");
+    });
+    el["toggle-log"].addEventListener("click", () => {
+      logPaused = !logPaused;
+      el["toggle-log"].textContent = logPaused ? "继续刷新" : "暂停刷新";
+      if (!logPaused) el.logs.textContent = serverState?.logTail || "";
+    });
+    window.addEventListener("resize", () => {
+      if (serverState) drawChart(serverState.history || []);
+      drawTestChart();
+    });
+
+    renderCustomTests();
+    renderPerformance();
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

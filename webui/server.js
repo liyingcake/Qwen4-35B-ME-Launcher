@@ -1338,7 +1338,7 @@ async function runChatTest(input = {}) {
 
   const message = String(input.message || "").trim();
   if (!message) throw new Error("测试问题不能为空");
-  const maxTokens = Math.max(1, Math.min(4096, Number(input.maxTokens) || 256));
+  const maxTokens = Math.max(1, Math.min(131072, Number(input.maxTokens) || 16384));
   const temperature = Math.max(0, Math.min(2, Number(input.temperature ?? 0.2)));
   const reasoningEffort = ["off", "low", "high", "xhigh"].includes(input.reasoningEffort)
     ? input.reasoningEffort
@@ -1388,7 +1388,7 @@ async function runChatTest(input = {}) {
         reasoning_effort: reasoningEffort,
         stream: false,
       }),
-      signal: AbortSignal.timeout(300000),
+      signal: AbortSignal.timeout(1800000),
     });
     const text = await upstream.text();
     let data;

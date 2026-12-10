@@ -461,7 +461,7 @@
               <textarea id="chat-input" placeholder="输入要发送给当前模型的测试问题…"></textarea>
               <div class="chat-tools">
                 <label for="test-max-tokens">最多生成</label>
-                <input id="test-max-tokens" type="number" min="1" max="4096" step="32" value="256">
+                <input id="test-max-tokens" type="number" min="1" max="131072" step="1024" value="16384">
                 <button id="chat-send" class="btn primary">发送测试</button>
                 <button id="chat-stop" class="btn danger" disabled>停止 30 题测试</button>
                 <button id="chat-clear" class="btn ghost">清空聊天</button>

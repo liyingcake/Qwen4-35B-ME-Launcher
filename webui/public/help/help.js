@@ -1,7 +1,9 @@
 /* Nested, hover-delayed help popups.
  * A term is any element with data-term="<id>"; its text opens a rounded panel after
- * 1000 ms of hover (or at once on click), stays 3000 ms after the pointer leaves, and
- * may contain further terms that open their own panels on top. */
+ * 1000 ms of hover (or at once on click), and may contain further terms that open
+ * their own panels on top. The whole visible chain shares one close timer: moving
+ * into any parent or child panel cancels it, and it starts only after the pointer
+ * leaves every help term and popup. */
 (function () {
   const HOVER_DELAY = 1000;
   const LEAVE_GRACE = 3000;
@@ -9,6 +11,7 @@
   let sourceLabels = { doc: "官方文档", exp: "使用经验", guess: "推测" };
   let loadPromise = null;
   const stack = [];
+  let closeTimer = null;
 
   function loadTerms() {
     if (loadPromise) return loadPromise;
@@ -71,26 +74,37 @@
   }
 
   function closeFrom(index) {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
     while (stack.length > index) {
       const entry = stack.pop();
-      if (entry.timer) clearTimeout(entry.timer);
       entry.el.remove();
     }
   }
 
-  function scheduleClose(entry) {
-    if (entry.timer) clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => {
-      const index = stack.indexOf(entry);
-      if (index >= 0) closeFrom(index);
+  function scheduleClose() {
+    if (closeTimer) clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      closeFrom(0);
     }, LEAVE_GRACE);
   }
 
-  function cancelClose(entry) {
-    if (entry.timer) {
-      clearTimeout(entry.timer);
-      entry.timer = null;
+  function cancelClose() {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
     }
+  }
+
+  function isInsideHelp(target) {
+    return Boolean(
+      target &&
+      target.closest &&
+      (target.closest(".help-popup") || target.closest(".term"))
+    );
   }
 
   function open(termId, anchorEl) {
@@ -98,9 +112,10 @@
     if (!entry) return null;
     const existingIndex = stack.findIndex((item) => item.id === termId && item.anchor === anchorEl);
     if (existingIndex >= 0) {
-      cancelClose(stack[existingIndex]);
+      cancelClose();
       return stack[existingIndex];
     }
+    cancelClose();
     // A term inside a panel opens above its own panel; a page term replaces the stack.
     const parentPopup = anchorEl && anchorEl.closest ? anchorEl.closest(".help-popup") : null;
     if (parentPopup) {
@@ -112,12 +127,14 @@
     const el = document.createElement("div");
     el.className = "help-popup";
     el.innerHTML = `<h4>${escapeHtml(entry.title || shortLabel(termId))}</h4><p>${bodyHtml(entry.body || "")}</p>${sourceHtml(entry)}`;
-    el.addEventListener("mouseenter", () => cancelClose(item));
-    el.addEventListener("mouseleave", () => scheduleClose(item));
+    el.addEventListener("mouseenter", () => cancelClose());
+    el.addEventListener("mouseleave", (event) => {
+      if (!isInsideHelp(event.relatedTarget)) scheduleClose();
+    });
     el.addEventListener("click", (event) => event.stopPropagation());
     document.body.append(el);
     position(el, anchorEl || document.body);
-    const item = { id: termId, anchor: anchorEl, el, timer: null };
+    const item = { id: termId, anchor: anchorEl, el };
     stack.push(item);
     for (const el2 of el.querySelectorAll(".term")) bindTerm(el2);
     return item;
@@ -128,19 +145,19 @@
     el2.dataset.helpBound = "1";
     let hoverTimer = null;
     el2.addEventListener("mouseenter", () => {
+      cancelClose();
       if (hoverTimer) clearTimeout(hoverTimer);
       hoverTimer = setTimeout(() => {
         hoverTimer = null;
         open(el2.dataset.term, el2);
       }, HOVER_DELAY);
     });
-    el2.addEventListener("mouseleave", () => {
+    el2.addEventListener("mouseleave", (event) => {
       if (hoverTimer) {
         clearTimeout(hoverTimer);
         hoverTimer = null;
       }
-      const index = stack.findIndex((item) => item.anchor === el2);
-      if (index >= 0) scheduleClose(stack[index]);
+      if (!isInsideHelp(event.relatedTarget)) scheduleClose();
     });
     el2.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -148,6 +165,7 @@
         clearTimeout(hoverTimer);
         hoverTimer = null;
       }
+      cancelClose();
       open(el2.dataset.term, el2);
     });
   }

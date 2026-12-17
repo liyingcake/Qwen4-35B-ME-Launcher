@@ -19,6 +19,8 @@ Qwen4小显存改分支/
 
 # Mutable WebUI state and generated evidence
 webui/state.json
+webui/settings.json
+webui/*.tmp
 webui/logs/
 webui/backup/
 webui/public/tests/

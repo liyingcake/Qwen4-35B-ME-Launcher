@@ -2,8 +2,8 @@
 # Keep the directory layout intact and the scripts follow the AI root, drive letter,
 # or parent folder. Environment variables override any discovered location.
 
-$script:QwenRoot = $PSScriptRoot
-$script:ModelsRoot = Split-Path -Parent $PSScriptRoot
+$script:QwenRoot = Split-Path -Parent $PSScriptRoot
+$script:ModelsRoot = Split-Path -Parent $QwenRoot
 $script:AiRoot = if ($env:QWEN_AI_ROOT) {
   [IO.Path]::GetFullPath($env:QWEN_AI_ROOT)
 } elseif ((Split-Path -Leaf $ModelsRoot) -ieq 'Models') {

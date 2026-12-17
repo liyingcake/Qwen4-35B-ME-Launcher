@@ -33,7 +33,12 @@ Strata 自带 Python；只有 Basalt、Hugging Face 下载器和手工运行 Pyt
 D:\AI\
   Models\Qwen4-35B-ME-Launcher\
     README.md
-    QUICK-BUILD.md
+    LICENSE.md
+    Qwen4-35B-ME-Launcher.cmd
+    config\
+    docs\
+    scripts\
+    tools\
     webui\
     Adapters\
     ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF\
@@ -57,7 +62,7 @@ D:\AI\
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File <新的 Qwen4-35B-ME-Launcher 目录>\create-shortcuts.ps1
+  -File <新的 Qwen4-35B-ME-Launcher 目录>\scripts\create-shortcuts.ps1
 ```
 
 不要在安装包未解压完时删除 `current` 目录。`current` 可指向具体版本目录；
@@ -453,7 +458,7 @@ http://127.0.0.1:8890/
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4-35B-ME-Launcher\create-shortcuts.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\create-shortcuts.ps1
 ```
 
 OpenAI 兼容地址：
@@ -689,10 +694,10 @@ D:\AI\Basalt\current\THIRD_PARTY_LICENSES
 D:\AI\Strata\setup\strata-control-0.1.78-windows-x86_64.zip
 D:\AI\Basalt\setup\basalt-v0.7.2-windows-x64.zip
 D:\AI\Models\Qwen4-35B-ME-Launcher\webui\
-D:\AI\Models\Qwen4-35B-ME-Launcher\runtime-paths.ps1
-D:\AI\Models\Qwen4-35B-ME-Launcher\start-control.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\runtime-paths.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\start-control.ps1
 D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.cmd
-D:\AI\Models\Qwen4-35B-ME-Launcher\create-shortcuts.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\create-shortcuts.ps1
 ```
 
 权重大文件建议分别保留目录和 SHA-256 记录，不必复制进 WebUI 仓库。Strata 引擎、

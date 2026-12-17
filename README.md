@@ -13,8 +13,8 @@
 建议把本机 AI 的工作目录设为本项目根目录，并把下面这段话发给它：
 
 ```text
-请先阅读 README.md、REQUIREMENTS.md、QUICK-BUILD.md、LAUNCHER.md、
-DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
+请先阅读 README.md，以及 docs/ 下的 REQUIREMENTS.md、QUICK-BUILD.md、
+LAUNCHER.md、DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
 
 然后只读检查我的系统版本、CPU、内存、GPU 型号与驱动、磁盘剩余空间，
 以及已经安装的 Node.js、Python、Strata、Basalt、llama.cpp 和模型权重。
@@ -38,11 +38,14 @@ DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
   原生 pack 方案统一生成配置并启动；可保存自己的参数预设。
 - **WebUI 控制面**：切换方案、上下文、并行数、KV 格式、推理档位、视觉位置、
   LoRA 与高级引擎参数，查看日志、服务状态和恢复上次后端。
+- **可选 API 认证**：可在 WebUI 一键生成 12 位 API Key，也可保持空值直接使用。
+  Key 只在新生成时回显，状态接口不会泄露明文。
 - **性能指示器**：展示 GPU、内存、服务状态与请求性能；聊天测试可记录
   TTFT、prompt/decode 吞吐、端到端耗时、token 数与资源峰值。
 - **环境与部署资料**：说明最小环境、示例机实测组合、推荐目录、环境变量、
   常见故障和跨方案参数取舍。
-- **本机安全边界**：管理界面只监听回环地址，并拒绝非本机或跨站管理请求。
+- **可调本机边界**：始终只监听回环地址；默认拒绝跨站与异常 Host/Origin，
+  遇到可信的自有本地路由时可在 WebUI 关闭严格校验。
 
 ## 示例机器与配置
 
@@ -62,8 +65,8 @@ DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
 | Unsloth `UD-IQ4_XS` + llama.cpp | 兼容回退 | 示例机约 74 tok/s |
 | 低显存 CPU-MoE / 自动专家缓存 | 8 GB 级显卡或较小机器 | 使用 128K、较少并发与 CPU 专家；需按实际硬件验证 |
 
-更完整的组合与参数解释见 [DUAL-ENGINE-PROFILES.md](./DUAL-ENGINE-PROFILES.md)
-和 [STRATA-TIERS.md](./STRATA-TIERS.md)。
+更完整的组合与参数解释见 [DUAL-ENGINE-PROFILES.md](./docs/DUAL-ENGINE-PROFILES.md)
+和 [STRATA-TIERS.md](./docs/STRATA-TIERS.md)。
 
 ## 快速开始
 
@@ -73,7 +76,7 @@ DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
 # 语法与依赖自检
 node --version
 Get-ChildItem -Force
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start-control.ps1 -ValidateOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-control.ps1 -ValidateOnly
 
 # 启动管理界面
 .\Qwen4-35B-ME-Launcher.cmd
@@ -88,36 +91,50 @@ OpenAI API  http://127.0.0.1:8890/v1
 
 新机器按以下顺序执行：
 
-1. 阅读 [REQUIREMENTS.md](./REQUIREMENTS.md) 确认最小环境。
-2. 按 [QUICK-BUILD.md](./QUICK-BUILD.md) 安装 Node.js 及所需引擎、运行库和权重。
-3. 把项目放在符合 [LAUNCHER.md](./LAUNCHER.md) 描述的 `AI` 目录中。
-4. 运行 `create-shortcuts.ps1` 或直接启动
+1. 阅读 [REQUIREMENTS.md](./docs/REQUIREMENTS.md) 确认最小环境。
+2. 按 [QUICK-BUILD.md](./docs/QUICK-BUILD.md) 安装 Node.js 及所需引擎、运行库和权重。
+3. 把项目放在符合 [LAUNCHER.md](./docs/LAUNCHER.md) 描述的 `AI` 目录中。
+4. 运行 `scripts\create-shortcuts.ps1` 或直接启动
    `Qwen4-35B-ME-Launcher.cmd`。
 5. 在 WebUI 中选择方案、应用参数并检查性能指示器。
 
 目录布局不同或使用其他盘符时，可通过 `QWEN_AI_ROOT`、`STRATA_ROOT`、
 `BASALT_ROOT`、`QWEN_LLAMA_RUNTIME_DIR` 等环境变量覆盖路径。
 
+仓库根目录只保留本说明、许可证和启动入口，其余内容按用途归档：
+
+```text
+Qwen4-35B-ME-Launcher/
+  README.md / LICENSE.md
+  Qwen4-35B-ME-Launcher.cmd   <- 启动入口
+  config/                     <- VERSION
+  docs/                       <- 部署、安全、发布与参数文档
+  scripts/                    <- 启动、路径与快捷方式脚本
+  tools/                      <- 发布构建工具
+  webui/                      <- WebUI、性能指示器与本机设置
+```
+
 ## 文档入口
 
 | 文件 | 内容 |
 | --- | --- |
-| [REQUIREMENTS.md](./REQUIREMENTS.md) | 最小控制面、各引擎和可选工具要求 |
-| [QUICK-BUILD.md](./QUICK-BUILD.md) | 从零部署、固定版本、下载入口与故障排查 |
-| [LAUNCHER.md](./LAUNCHER.md) | 启动链、路径覆盖、环境变量与参数继承 |
-| [DUAL-ENGINE-PROFILES.md](./DUAL-ENGINE-PROFILES.md) | Strata、Basalt、llama.cpp 的档位取舍 |
-| [STRATA-TIERS.md](./STRATA-TIERS.md) | Strata Balanced、Compact、Ultra 的差异 |
-| [BRANCH-REVIEW.md](./BRANCH-REVIEW.md) | 低显存经验的审阅、合并与舍弃记录 |
-| [RELEASE.md](./RELEASE.md) | 发布包边界、构建与 GitHub Release 流程 |
-| [SECURITY.md](./SECURITY.md) | 本机安全边界与漏洞报告方式 |
+| [docs/REQUIREMENTS.md](./docs/REQUIREMENTS.md) | 最小控制面、各引擎和可选工具要求 |
+| [docs/QUICK-BUILD.md](./docs/QUICK-BUILD.md) | 从零部署、固定版本、下载入口与故障排查 |
+| [docs/LAUNCHER.md](./docs/LAUNCHER.md) | 启动链、路径覆盖、环境变量与参数继承 |
+| [docs/DUAL-ENGINE-PROFILES.md](./docs/DUAL-ENGINE-PROFILES.md) | Strata、Basalt、llama.cpp 的档位取舍 |
+| [docs/STRATA-TIERS.md](./docs/STRATA-TIERS.md) | Strata Balanced、Compact、Ultra 的差异 |
+| [docs/BRANCH-REVIEW.md](./docs/BRANCH-REVIEW.md) | 低显存经验的审阅、合并与舍弃记录 |
+| [docs/RELEASE.md](./docs/RELEASE.md) | 发布包边界、构建与 GitHub Release 流程 |
+| [docs/SECURITY.md](./docs/SECURITY.md) | 本机安全边界、API Key 与漏洞报告方式 |
 
 ## 安全边界
 
 - 管理界面固定使用回环地址 `127.0.0.1`、`localhost` 或 `::1`，不会为方便远程
   访问而接受 `0.0.0.0` 或局域网地址。
-- `/api/*` 管理请求必须来自本机回环连接，`Host` 与 `Origin` 必须是当前端口下
-  的本机同源地址；跨站网页不能启停模型或修改参数。
-- `/v1` 是给本机客户端使用的 OpenAI 兼容代理，不应当作公网 API 暴露。
+- 默认开启“严格拒绝跨站与异常 Host”。此时 `/api/*` 还必须来自当前端口下的
+  本机同源地址；关闭后仍只允许回环连接，供可信的自有本地路由使用。
+- `/v1` 是给本机客户端使用的 OpenAI 兼容代理。API Key 可留空，也可在 WebUI
+  生成 12 位值；启用后支持 `Authorization: Bearer <key>` 或 `X-API-Key`。
 - 仓库忽略日志、运行状态、PID、密钥、`.env`、凭据和模型文件。不要把真实令牌
   放进配置、截图、日志或提交历史。
 
@@ -126,21 +143,22 @@ OpenAI API  http://127.0.0.1:8890/v1
 
 ## 发布包与版本
 
-`VERSION`、`webui/package.json` 和发布清单使用同一版本号。发布 ZIP 由
+`config/VERSION`、`webui/package.json` 和发布清单使用同一版本号（当前
+`0.0.1`）。发布 ZIP 由
 `tools/build-release.ps1` 从干净的 Git 提交生成，只含控制面源码和文档。
 模型权重、运行引擎、测试截图、日志、运行配置及凭据不进入归档。
 
-构建和发布步骤见 [RELEASE.md](./RELEASE.md)。正式 GitHub Release 应同时
+构建和发布步骤见 [docs/RELEASE.md](./docs/RELEASE.md)。正式 GitHub Release 应同时
 提供 ZIP、SHA-256 和 `release-manifest.json`。
 
 ## 许可证
 
 本项目原创的启动器、控制面、WebUI、测试和文档采用
-[Apache License 2.0](./LICENSE)，版权归“蛋糕龙与大肥鱼”所有。
+[Apache License 2.0](./LICENSE.md)，版权归“蛋糕龙与大肥鱼”所有。
 
 该许可证不覆盖用户另行获取的 Qwen 权重、社区量化、LoRA 或第三方运行时；
 它们遵循各自模型卡和软件许可证。项目与 Qwen、Strata、Basalt、Unsloth、
-llama.cpp 官方没有隶属关系，详见 [NOTICE](./NOTICE)。
+llama.cpp 官方没有隶属关系，详见 [docs/NOTICE.md](./docs/NOTICE.md)。
 
 ## 上游与模型来源
 

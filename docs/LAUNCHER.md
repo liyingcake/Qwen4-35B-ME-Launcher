@@ -5,7 +5,7 @@
 ```text
 桌面快捷方式 / Qwen4-35B-ME-Launcher.lnk
   -> Qwen4-35B-ME-Launcher.cmd
-  -> start-control.ps1
+  -> scripts/start-control.ps1
   -> webui/start-webui.ps1
   -> node webui/server.js
   -> http://127.0.0.1:8890/
@@ -31,7 +31,7 @@ AI\
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File <新的 Qwen4-35B-ME-Launcher 目录>\create-shortcuts.ps1
+  -File <新的 Qwen4-35B-ME-Launcher 目录>\scripts\create-shortcuts.ps1
 ```
 
 如果另一台机器不采用上述同级结构，可继承或临时设置这些环境变量：
@@ -76,6 +76,10 @@ Strata 仍要求对应的 CUDA/引擎包，模型文件本身也必须完整复�
 浏览器还会在 localStorage 保存尚未应用的草稿。启动器恢复后端时使用
 `state.json`，不会使用某个聊天客户端的请求参数。
 
+WebUI 的独立安全设置保存在 `webui/settings.json`：`strictRequestGuard` 控制是否
+严格拒绝跨站与异常 Host/Origin，`apiKey` 为空表示无需 API Key，非空时用于保护
+模型代理入口。该文件属于本机运行状态，不会进入 Git 或发布归档。
+
 API 请求中的 `model`、`max_tokens`、`temperature` 等字段由客户端传入；
 WebUI 只在启动时设置引擎默认值。命令行参数优先级高于配置和默认值。
 
@@ -92,5 +96,5 @@ WebUI 只在启动时设置引擎默认值。命令行参数优先级高于配�
 - `D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.lnk`
 - `D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.cmd`
 
-快捷方式本身保存的是绝对路径；移动目录后重新运行 `create-shortcuts.ps1`
+快捷方式本身保存的是绝对路径；移动目录后重新运行 `scripts\create-shortcuts.ps1`
 即可重建。`Qwen4-35B-ME-Launcher.cmd` 与 PowerShell 脚本使用自身目录，不需要修改。

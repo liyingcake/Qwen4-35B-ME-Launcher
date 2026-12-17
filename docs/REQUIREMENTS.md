@@ -81,10 +81,13 @@ AI\
   Models\
     Qwen4-35B-ME-Launcher\
       Qwen4-35B-ME-Launcher.cmd
+      config\
+      docs\
+      scripts\
+      tools\
       webui\
+      LICENSE.md
       README.md
-      REQUIREMENTS.md
-      RELEASE.md
   Strata\
     terminal\
     components\

@@ -92,7 +92,7 @@ K8V4 转为 F16 参与 FlashAttention，因此它适合行为需求而不是首�
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4-35B-ME-Launcher\start-qwen4-atomic-uncensored.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\start-qwen4-atomic-uncensored.ps1
 ```
 
 ## 方案 F：Basalt NVFP4 · 8G 显存 / 32G 内存
@@ -119,7 +119,7 @@ IQ3_XXS 实测 512 预算得到 586 个槽。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4-35B-ME-Launcher\start-basalt-8g32g.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\scripts\start-basalt-8g32g.ps1
 ```
 
 另有 **ISTA · 8G 显存 / 32G 内存** 路线：llama.cpp 使用 `--cpu-moe`，

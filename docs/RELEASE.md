@@ -1,6 +1,6 @@
 # Qwen4-35B-ME-Launcher 发布流程
 
-当前版本：`1.2.0`
+当前版本：`0.0.1`
 
 ## 发布包边界
 
@@ -15,7 +15,7 @@ GitHub Release 的控制面包只包含运行管理界面所需的小文件：
 
 - `.gguf`、`.strata`、`.basalt`、`.safetensors` 等权重
 - LoRA、视觉投影和用户自行下载的模型
-- 运行日志、`state.json`、PID、测试截图和 benchmark 结果
+- 运行日志、`state.json`、`settings.json`、PID、测试截图和 benchmark 结果
 - `.env`、令牌、密钥、配置备份和使用记录
 - llama.cpp、Basalt、Strata、CUDA、Python 或 Node.js 安装目录
 
@@ -29,7 +29,11 @@ D:\AI\
   Models\
     Qwen4-35B-ME-Launcher\       <- 控制面或源码解压到这里
       Qwen4-35B-ME-Launcher.cmd
-      README.md
+      README.md / LICENSE.md
+      config\
+      docs\
+      scripts\
+      tools\
       webui\
   Strata\
   Basalt\
@@ -55,7 +59,7 @@ node --check .\security.js
 Set-Location ..
 
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File .\start-control.ps1 -ValidateOnly
+  -File .\scripts\start-control.ps1 -ValidateOnly
 ```
 
 确认目标是新项目或已配置好的 GitHub remote，再提交：
@@ -66,7 +70,7 @@ git status --short
 git add <逐项确认过的文件>
 git diff --cached --check
 git diff --cached --stat
-git commit -m "release: v1.2.0"
+git commit -m "release: v0.0.1"
 ```
 
 不要使用 `git add -A` 代替发布审查。尤其不要暂存 `.env`、密钥、PID、日志、
@@ -88,8 +92,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 ```text
 dist\
-  Qwen4-35B-ME-Launcher-1.2.0.zip
-  Qwen4-35B-ME-Launcher-1.2.0.zip.sha256.txt
+  Qwen4-35B-ME-Launcher-0.0.1.zip
+  Qwen4-35B-ME-Launcher-0.0.1.zip.sha256.txt
   release-manifest.json
 ```
 
@@ -97,18 +101,18 @@ dist\
 
 ```powershell
 Get-Content .\dist\release-manifest.json -Raw
-Get-FileHash -Algorithm SHA256 .\dist\Qwen4-35B-ME-Launcher-1.2.0.zip
-Get-Content .\dist\Qwen4-35B-ME-Launcher-1.2.0.zip.sha256.txt
+Get-FileHash -Algorithm SHA256 .\dist\Qwen4-35B-ME-Launcher-0.0.1.zip
+Get-Content .\dist\Qwen4-35B-ME-Launcher-0.0.1.zip.sha256.txt
 ```
 
 再次检查 ZIP 内没有权重、日志、状态、密钥或临时文件。若对外修改过已发布的
-1.2.0，应提升 `VERSION`、`webui/package.json` 和发布说明中的版本号后重新构建。
+0.0.1，应提升 `config/VERSION`、`webui/package.json` 和发布说明中的版本号后重新构建。
 
 ## 发布到 GitHub
 
 1. 创建 GitHub 仓库并设置 `origin`；推送前再次核对作者、remote 和提交内容。
 2. 推送 `main`，不要顺手推送私人检查点或实验分支。
-3. 创建与版本一致的 `v1.2.0` 标签。
+3. 创建与版本一致的 `v0.0.1` 标签。
 4. 在 GitHub Release 中附加 ZIP、`.sha256.txt` 和
    `release-manifest.json`。`dist\` 被 `.gitignore` 忽略是有意设计，不要为了
    上传附件而把整个构建目录提交进源码。
@@ -120,9 +124,11 @@ Get-Content .\dist\Qwen4-35B-ME-Launcher-1.2.0.zip.sha256.txt
 1. 按 `REQUIREMENTS.md` 安装系统依赖。
 2. 解压控制面到 `AI\Models\Qwen4-35B-ME-Launcher`。
 3. 按 `QUICK-BUILD.md` 安装选定引擎并单独下载模型。
-4. 运行 `create-shortcuts.ps1` 或直接运行
+4. 运行 `scripts\create-shortcuts.ps1` 或直接运行
    `Qwen4-35B-ME-Launcher.cmd`。
 5. 打开 `http://127.0.0.1:8890/`，检查方案、自检与性能指示器。
 
 默认管理地址只允许本机回环访问。不要把 `QWEN_WEBUI_HOST` 改为 `0.0.0.0`
 或局域网地址；需要远程使用时，请自行增加经过认证的安全隧道或反向代理。
+Host / Origin 严格校验与 12 位 API Key 均可在 WebUI 的可选安全设置中调整，
+具体行为见 [SECURITY.md](./SECURITY.md)。

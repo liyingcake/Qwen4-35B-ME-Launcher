@@ -35,4 +35,4 @@ jobs:
 
       - name: Check launcher prerequisites
         shell: powershell
-        run: .\start-control.ps1 -ValidateOnly
+        run: .\scripts\start-control.ps1 -ValidateOnly

@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$qwenRoot = $PSScriptRoot
+$qwenRoot = Split-Path -Parent $PSScriptRoot
 $serverJs = Join-Path $qwenRoot 'webui\server.js'
 $startWebui = Join-Path $qwenRoot 'webui\start-webui.ps1'
 $logDir = Join-Path $qwenRoot 'webui\logs'

@@ -1,3 +1,5 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
+
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 
 export function isLoopbackHostname(hostname) {
@@ -64,11 +66,12 @@ export function isAllowedManagerOrigin(origin, managerPort) {
   }
 }
 
-export function isAllowedManagerRequest(request, managerPort) {
+export function isAllowedManagerRequest(request, managerPort, { enforceHostOrigin = true } = {}) {
+  if (!isLoopbackAddress(request?.socket?.remoteAddress)) return false;
+  if (!enforceHostOrigin) return true;
   const hostHeader = request?.headers?.host;
   const origin = request?.headers?.origin;
   if (
-    !isLoopbackAddress(request?.socket?.remoteAddress) ||
     !isAllowedManagerHost(hostHeader, managerPort) ||
     !isAllowedManagerOrigin(origin, managerPort)
   ) {
@@ -76,4 +79,26 @@ export function isAllowedManagerRequest(request, managerPort) {
   }
   if (origin === undefined) return true;
   return new URL(origin).origin === parseAuthority(hostHeader).origin;
+}
+
+export function generateApiKey() {
+  return randomBytes(9).toString("base64url");
+}
+
+export function isAuthorizedApiRequest(request, expectedApiKey) {
+  if (!expectedApiKey) return true;
+  const authorization = request?.headers?.authorization;
+  const bearer =
+    typeof authorization === "string"
+      ? authorization.match(/^\s*Bearer\s+(\S+)\s*$/i)?.[1]
+      : null;
+  const headerKey = request?.headers?.["x-api-key"];
+  const supplied = bearer || (typeof headerKey === "string" ? headerKey.trim() : "");
+  if (!supplied) return false;
+  const actualBytes = Buffer.from(supplied, "utf8");
+  const expectedBytes = Buffer.from(expectedApiKey, "utf8");
+  return (
+    actualBytes.length === expectedBytes.length &&
+    timingSafeEqual(actualBytes, expectedBytes)
+  );
 }

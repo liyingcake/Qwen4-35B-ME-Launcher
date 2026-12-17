@@ -1,6 +1,6 @@
 {
   "name": "qwen4-35b-me-launcher",
-  "version": "1.2.0",
+  "version": "0.0.1",
   "description": "Multi-profile Qwen4-35B-A3B launcher with a WebUI and local performance indicators",
   "license": "Apache-2.0",
   "engines": {

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  generateApiKey,
+  isAuthorizedApiRequest,
   isAllowedManagerHost,
   isAllowedManagerOrigin,
   isAllowedManagerRequest,
@@ -78,4 +80,32 @@ test("combines socket, host, and origin checks for the manager boundary", () => 
     ),
     false,
   );
+});
+
+test("host and origin enforcement can be disabled without allowing non-loopback peers", () => {
+  const crossSite = {
+    socket: { remoteAddress: "127.0.0.1" },
+    headers: { host: "my-local-router.lan:8890", origin: "http://my-local-router.lan" },
+  };
+  assert.equal(isAllowedManagerRequest(crossSite, PORT), false);
+  assert.equal(isAllowedManagerRequest(crossSite, PORT, { enforceHostOrigin: false }), true);
+  assert.equal(
+    isAllowedManagerRequest(
+      { ...crossSite, socket: { remoteAddress: "192.168.1.20" } },
+      PORT,
+      { enforceHostOrigin: false },
+    ),
+    false,
+  );
+});
+
+test("generates a 12-character API key and accepts empty-key mode", () => {
+  const key = generateApiKey();
+  assert.match(key, /^[A-Za-z0-9_-]{12}$/);
+  assert.notEqual(generateApiKey(), key);
+  assert.equal(isAuthorizedApiRequest({ headers: {} }, ""), true);
+  assert.equal(isAuthorizedApiRequest({ headers: {} }, key), false);
+  assert.equal(isAuthorizedApiRequest({ headers: { authorization: `Bearer ${key}` } }, key), true);
+  assert.equal(isAuthorizedApiRequest({ headers: { "x-api-key": key } }, key), true);
+  assert.equal(isAuthorizedApiRequest({ headers: { authorization: "Bearer wrong-key-12" } }, key), false);
 });

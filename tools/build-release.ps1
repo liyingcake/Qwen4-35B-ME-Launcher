@@ -9,7 +9,7 @@ if (-not $OutputDir) {
 }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
-$version = (Get-Content -LiteralPath (Join-Path $root 'VERSION') -Raw).Trim()
+$version = (Get-Content -LiteralPath (Join-Path $root 'config\VERSION') -Raw).Trim()
 if (-not $version) { throw 'VERSION is empty' }
 $commit = (git -C $root rev-parse --short HEAD).Trim()
 $dirty = git -C $root status --porcelain
@@ -24,7 +24,7 @@ if ($weightFiles.Count) {
   throw "Runtime artifacts or secrets are tracked: $($weightFiles -join ', ')"
 }
 
-$privatePattern = '(^|/)(\.env($|\.)|data/(config|usage)|secrets?/|.*\.prev$)'
+$privatePattern = '(^|/)(\.env($|\.)|data/(config|usage)|secrets?/|webui/(settings|state)\.json$|.*\.prev$)'
 $privateFiles = @($tracked | Where-Object { $_ -match $privatePattern })
 if ($privateFiles.Count) {
   throw "Private or mutable files are tracked: $($privateFiles -join ', ')"

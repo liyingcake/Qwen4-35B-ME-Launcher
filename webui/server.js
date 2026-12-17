@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  generateApiKey,
+  isAuthorizedApiRequest,
   isAllowedManagerOrigin,
   isAllowedManagerRequest,
   isLoopbackHostname,
@@ -72,6 +74,7 @@ if (!isLoopbackHostname(MANAGER_HOST)) {
   );
 }
 const STATE_FILE = path.join(__dirname, "state.json");
+const SETTINGS_FILE = path.join(__dirname, "settings.json");
 const LOG_DIR = path.join(__dirname, "logs");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
@@ -460,8 +463,13 @@ const DEFAULT_CONFIG = {
   strataExpertCache: 0,
   engine: {},
 };
+const DEFAULT_SETTINGS = {
+  strictRequestGuard: true,
+  apiKey: "",
+};
 
 let savedConfig = loadConfig();
+let settings = loadSettings();
 let manager = {
   status: "offline",
   runtime: savedConfig.runtime,
@@ -532,6 +540,37 @@ function saveConfig(config) {
   const temp = `${STATE_FILE}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(config, null, 2));
   fs.renameSync(temp, STATE_FILE);
+}
+
+function normalizeApiKey(value) {
+  const key = typeof value === "string" ? value.trim() : "";
+  return /^[A-Za-z0-9_-]{12}$/.test(key) ? key : "";
+}
+
+function loadSettings() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
+    return {
+      strictRequestGuard: parsed.strictRequestGuard !== false,
+      apiKey: normalizeApiKey(parsed.apiKey),
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(nextSettings) {
+  const temp = `${SETTINGS_FILE}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(nextSettings, null, 2));
+  fs.renameSync(temp, SETTINGS_FILE);
+}
+
+function publicSecuritySettings() {
+  return {
+    strictRequestGuard: settings.strictRequestGuard,
+    apiKeyEnabled: Boolean(settings.apiKey),
+    apiKeyLength: 12,
+  };
 }
 
 function validateConfig(input = {}) {
@@ -1544,6 +1583,7 @@ async function statusPayload() {
       model: backend?.props?.model || selectedModel(manager.config).alias,
       online,
     },
+    security: publicSecuritySettings(),
     gpu,
     host: {
       cpu,
@@ -1557,12 +1597,26 @@ async function statusPayload() {
   };
 }
 
-function sendJson(response, status, data) {
+function corsHeaders(request) {
+  const origin = request.headers.origin;
+  if (typeof origin !== "string" || !origin) return {};
+  if (settings.strictRequestGuard && !isAllowedManagerOrigin(origin, MANAGER_PORT)) {
+    return {};
+  }
+  return {
+    "Access-Control-Allow-Origin": origin,
+    Vary: "Origin",
+  };
+}
+
+function sendJson(response, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
     "Cache-Control": "no-store",
+    ...(response.qwenCorsHeaders || {}),
+    ...extraHeaders,
   });
   response.end(body);
 }
@@ -1580,16 +1634,27 @@ async function readJson(request) {
 }
 
 function proxyToBackend(request, response) {
+  const upstreamHeaders = { ...request.headers, host: `127.0.0.1:${BACKEND_PORT}` };
+  delete upstreamHeaders.authorization;
+  delete upstreamHeaders["x-api-key"];
   const upstream = http.request(
     {
       hostname: "127.0.0.1",
       port: BACKEND_PORT,
       path: request.url,
       method: request.method,
-      headers: { ...request.headers, host: `127.0.0.1:${BACKEND_PORT}` },
+      headers: upstreamHeaders,
     },
     (upstreamResponse) => {
-      response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
+      const headers = { ...upstreamResponse.headers };
+      delete headers["access-control-allow-origin"];
+      delete headers["access-control-allow-headers"];
+      delete headers["access-control-allow-methods"];
+      delete headers.vary;
+      response.writeHead(upstreamResponse.statusCode || 502, {
+        ...headers,
+        ...(response.qwenCorsHeaders || {}),
+      });
       upstreamResponse.pipe(response);
     },
   );
@@ -1607,13 +1672,13 @@ function serveStatic(response, requestPath) {
   const relative = requestPath === "/" ? "index.html" : requestPath.replace(/^\/+/, "");
   const filePath = path.resolve(PUBLIC_DIR, relative);
   if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== path.join(PUBLIC_DIR, "index.html")) {
-    response.writeHead(403);
+    response.writeHead(403, response.qwenCorsHeaders || {});
     response.end("Forbidden");
     return;
   }
   fs.readFile(filePath, (error, data) => {
     if (error) {
-      response.writeHead(404);
+      response.writeHead(404, response.qwenCorsHeaders || {});
       response.end("Not found");
       return;
     }
@@ -1628,26 +1693,38 @@ function serveStatic(response, requestPath) {
     response.writeHead(200, {
       "Content-Type": types[ext] || "application/octet-stream",
       "Cache-Control": ext === ".html" ? "no-store" : "public, max-age=300",
+      ...(response.qwenCorsHeaders || {}),
     });
     response.end(data);
   });
 }
 
 const server = http.createServer(async (request, response) => {
-  if (!isAllowedManagerRequest(request, MANAGER_PORT)) {
-    sendJson(response, 403, { error: "管理界面只允许从本机同源访问" });
+  response.qwenCorsHeaders = corsHeaders(request);
+  if (
+    !isAllowedManagerRequest(request, MANAGER_PORT, {
+      enforceHostOrigin: settings.strictRequestGuard,
+    })
+  ) {
+    sendJson(response, 403, {
+      error: settings.strictRequestGuard
+        ? "严格来源校验已开启：管理界面只允许本机同源访问"
+        : "管理界面只允许回环连接访问",
+    });
     return;
   }
   const url = new URL(request.url || "/", "http://127.0.0.1");
   try {
     if (request.method === "OPTIONS") {
       const origin = request.headers.origin;
-      const headers = { Allow: "GET, POST, OPTIONS", "Cache-Control": "no-store" };
-      if (origin && isAllowedManagerOrigin(origin, MANAGER_PORT)) {
-        headers["Access-Control-Allow-Origin"] = origin;
-        headers["Access-Control-Allow-Headers"] = "Content-Type";
+      const headers = {
+        Allow: "GET, POST, OPTIONS",
+        "Cache-Control": "no-store",
+        ...(response.qwenCorsHeaders || {}),
+      };
+      if (origin && response.qwenCorsHeaders?.["Access-Control-Allow-Origin"] === origin) {
+        headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-API-Key";
         headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
-        headers.Vary = "Origin";
       }
       response.writeHead(204, headers);
       response.end();
@@ -1655,6 +1732,32 @@ const server = http.createServer(async (request, response) => {
     }
     if (url.pathname === "/api/status" && request.method === "GET") {
       sendJson(response, 200, await statusPayload());
+      return;
+    }
+    if (url.pathname === "/api/settings/security" && request.method === "POST") {
+      const body = await readJson(request);
+      if (typeof body.strictRequestGuard !== "boolean") {
+        throw new Error("strictRequestGuard 必须是布尔值");
+      }
+      settings = { ...settings, strictRequestGuard: body.strictRequestGuard };
+      saveSettings(settings);
+      sendJson(response, 200, { ok: true, security: publicSecuritySettings() });
+      return;
+    }
+    if (url.pathname === "/api/settings/api-key/generate" && request.method === "POST") {
+      settings = { ...settings, apiKey: generateApiKey() };
+      saveSettings(settings);
+      sendJson(response, 200, {
+        ok: true,
+        apiKey: settings.apiKey,
+        security: publicSecuritySettings(),
+      });
+      return;
+    }
+    if (url.pathname === "/api/settings/api-key/clear" && request.method === "POST") {
+      settings = { ...settings, apiKey: "" };
+      saveSettings(settings);
+      sendJson(response, 200, { ok: true, security: publicSecuritySettings() });
       return;
     }
     if (url.pathname === "/api/start" && request.method === "POST") {
@@ -1717,6 +1820,15 @@ const server = http.createServer(async (request, response) => {
       url.pathname === "/v1" ||
       url.pathname.startsWith("/v1/")
     ) {
+      if (!isAuthorizedApiRequest(request, settings.apiKey)) {
+        sendJson(
+          response,
+          401,
+          { error: "需要有效的 API Key" },
+          { "WWW-Authenticate": 'Bearer realm="Qwen4-35B-ME-Launcher"' },
+        );
+        return;
+      }
       if (!(await backendOnline())) {
         sendJson(response, 503, { error: "模型服务未运行" });
       } else {

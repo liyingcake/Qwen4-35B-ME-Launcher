@@ -570,6 +570,25 @@
                 <span id="provider-model">—</span>
                 <button class="copy" id="copy-model" title="复制">复制</button>
               </div>
+              <div class="section-gap">
+                <label class="toggle" title="关闭后仍只接受回环连接，但允许自有本地路由使用不同 Host 或 Origin">
+                  <input type="checkbox" id="strict-request-guard">
+                  <span>严格拒绝跨站与异常 Host</span>
+                </label>
+                <div id="strict-request-guard-hint" class="hint"></div>
+              </div>
+              <div class="metric-label section-gap">可选 API Key（12 位）</div>
+              <div class="endpoint">
+                <span id="api-key-value">无需 API Key</span>
+                <button class="copy" id="copy-api-key" title="复制 API Key" disabled>复制</button>
+              </div>
+              <div id="api-key-hint" class="hint">
+                留空即无需认证；生成后客户端使用 Authorization: Bearer &lt;key&gt; 或 X-API-Key。
+              </div>
+              <div class="actions">
+                <button id="generate-api-key" class="btn small">生成 12 位 API Key</button>
+                <button id="clear-api-key" class="btn ghost small">无需 API Key</button>
+              </div>
             </div>
             <div class="command" id="command">尚未启动。配置变化只会影响下一次启动或重启。</div>
             <div class="warning">K8V4 是策略名：Strata 原生接受 <code>--kv k8v4</code>；当前 llama.cpp 版本会映射为 K q8_0、V q4_0。它的官方 CUDA 预编译包暂时会把该组合在 FlashAttention 中转换为 F16，长上下文可能变慢。</div>
@@ -591,7 +610,7 @@
           <div class="panel-body">
             <div class="hint">
               Codex、Pi、OpenCode 等客户端把 Base URL 指向上方地址即可。服务默认只监听 127.0.0.1；
-              未启用 API key，因此不要直接暴露到公网。
+              API Key 为可选项，即使启用也不能把本地管理界面直接暴露到公网。
             </div>
             <div class="hint">
               Strata 与 Basalt 的 512K 指每槽上下文；默认 2 并行时合计约 1M 的
@@ -631,6 +650,8 @@
       "refresh-rate",
       "vram-meter","gpu-util","util-meter","decode-rate","request-count","ram-free",
       "cpu-load","provider-url","provider-model","copy-url","copy-model","command",
+      "strict-request-guard","strict-request-guard-hint","api-key-value","copy-api-key",
+      "api-key-hint","generate-api-key","clear-api-key",
       "toggle-log","logs","toast","gpu-chart","chat-status","quick-self","quick-benchmark",
       "custom-add","custom-tests","bench-progress","chat-stream","chat-input",
       "test-max-tokens","chat-send","chat-stop","chat-clear","test-wall","test-ttft",
@@ -643,6 +664,7 @@
     const DRAFT_STORAGE_KEY = "qwen4-35b-me-launcher-draft";
     const LEGACY_DRAFT_STORAGE_KEY = "qwen4-control-draft";
     let serverState = null;
+    let revealedApiKey = "";
     let draft = JSON.parse(
       localStorage.getItem(DRAFT_STORAGE_KEY) ||
         localStorage.getItem(LEGACY_DRAFT_STORAGE_KEY) ||
@@ -1174,6 +1196,7 @@
       el["model-runtime"].textContent = state.provider.online
         ? `${model?.label || "—"} · ${runtime} · ${tuningLabels[managerConfig.tuningProfile] || "标准"}${memoryLabel} · ${manager.pid ? `PID ${manager.pid}` : "后台服务"}`
         : `${model?.label || "—"} · ${runtime}`;
+      renderSecuritySettings();
 
       if (state.gpu) {
         el["vram-used"].textContent = fmtGiB(state.gpu.usedMiB);
@@ -1444,6 +1467,25 @@
       } finally {
         el["chat-send"].disabled = false;
       }
+    }
+
+    function renderSecuritySettings() {
+      if (!serverState?.security) return;
+      const security = serverState.security;
+      el["strict-request-guard"].checked = security.strictRequestGuard;
+      el["strict-request-guard-hint"].textContent = security.strictRequestGuard
+        ? "已开启：只接受本机同源页面；跨站、异常 Host 和端口不匹配的请求会被拒绝。"
+        : "已关闭：仍只接受回环连接，但允许自有本地路由使用其他 Host、Origin 或端口。";
+      el["api-key-value"].textContent = security.apiKeyEnabled
+        ? revealedApiKey || "已启用（隐藏）"
+        : "无需 API Key";
+      el["copy-api-key"].disabled = !revealedApiKey;
+      el["clear-api-key"].disabled = !security.apiKeyEnabled;
+      el["api-key-hint"].textContent = security.apiKeyEnabled
+        ? revealedApiKey
+          ? "已生成 12 位 API Key。刷新或关闭页面后不会再次显示，请现在复制保存。"
+          : "API Key 已启用并保存在本机。为安全起见旧值不会回显，可重新生成新值。"
+        : "当前无需 API Key；点击生成后，/v1 与后端兼容接口将要求认证。";
     }
 
     async function runBenchmark() {
@@ -1804,6 +1846,47 @@
       renderPerformance();
     });
     el["performance-export"].addEventListener("click", exportPerformanceCsv);
+    el["strict-request-guard"].addEventListener("change", async (event) => {
+      const requested = event.target.checked;
+      try {
+        const result = await api("/api/settings/security", {
+          method: "POST",
+          body: JSON.stringify({ strictRequestGuard: requested }),
+        });
+        serverState.security = result.security;
+        renderSecuritySettings();
+        toast(requested ? "已开启严格来源校验" : "已关闭 Host / Origin 拒绝，仍仅限回环连接");
+      } catch (error) {
+        event.target.checked = !requested;
+        toast(error.message);
+      }
+    });
+    el["generate-api-key"].addEventListener("click", async () => {
+      try {
+        const result = await api("/api/settings/api-key/generate", { method: "POST", body: "{}" });
+        revealedApiKey = result.apiKey;
+        serverState.security = result.security;
+        renderSecuritySettings();
+        toast("已生成 12 位 API Key，请复制保存");
+      } catch (error) { toast(error.message); }
+    });
+    el["clear-api-key"].addEventListener("click", async () => {
+      try {
+        const result = await api("/api/settings/api-key/clear", { method: "POST", body: "{}" });
+        revealedApiKey = "";
+        serverState.security = result.security;
+        renderSecuritySettings();
+        toast("已切换为无需 API Key");
+      } catch (error) { toast(error.message); }
+    });
+    el["copy-api-key"].addEventListener("click", async () => {
+      if (!revealedApiKey) {
+        toast("为安全起见旧 Key 不回显，请重新生成后复制");
+        return;
+      }
+      await navigator.clipboard.writeText(revealedApiKey);
+      toast("API Key 已复制");
+    });
     el["copy-url"].addEventListener("click", async () => {
       await navigator.clipboard.writeText(serverState.provider.baseUrl);
       toast("Base URL 已复制");

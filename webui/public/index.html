@@ -104,6 +104,7 @@
     .weight-help .term { color: #9fe8c9; }
     .weight-order-banner { margin-bottom: 14px; padding: 10px 12px; border: 1px solid rgba(255,195,92,.26); border-radius: 11px; background: rgba(255,195,92,.055); color: #dfc79c; font-size: 11px; line-height: 1.6; }
     .weight-order-notes { min-height: 58px !important; margin-top: 6px; font-size: 11px; }
+    .weight-recommend-actions { margin: 12px 0 14px !important; align-items: center; }
     .weight-path-box { margin-top: 18px; border: 1px solid var(--line); border-radius: 13px; background: #09151e; padding: 12px 14px; }
     .weight-path-box summary { cursor: pointer; color: #cfe0e8; font-size: 12px; font-weight: 650; }
     .weight-path-fields { display: grid; gap: 12px; margin-top: 14px; }
@@ -337,6 +338,10 @@
             </div>
             <label class="metric-label" for="weight-order-notes">订单备注（可选，会原样写入 WEIGHT-ORDER.txt）</label>
             <textarea id="weight-order-notes" class="weight-order-notes" placeholder="例如：想用 8G 显存档；优先放到 E:\AI\Models；请先估算大小和速度，等我确认再下载。"></textarea>
+            <div class="actions weight-recommend-actions">
+              <button id="request-ai-recommend" class="btn primary small">我不确定，让 AI 为我推荐</button>
+              <span class="hint">生成 AI_RECOMMEND 订单：AI 先比较方案并解释理由，仍要等你批准后才下载。</span>
+            </div>
             <div id="models" class="model-grid"></div>
             <details class="weight-path-box">
               <summary>手动指定权重位置、路径与文件夹</summary>
@@ -687,7 +692,7 @@
 
   <script>
     const ids = [
-      "status-pill","status-text","profiles","user-presets","only-available","save-preset","preset-hint","models","weight-order-status","weight-order-notes","weight-path-fields","save-weight-paths","reset-weight-paths","contexts","context-detail",
+      "status-pill","status-text","profiles","user-presets","only-available","save-preset","preset-hint","models","weight-order-status","weight-order-notes","request-ai-recommend","weight-path-fields","save-weight-paths","reset-weight-paths","contexts","context-detail",
       "context-mode","parallel","kv","reasoning","mtp","vision","tuning","memory-profile",
       "basalt-expert-cache","strata-expert-cache","expert-hint","loras","lora-hint",
       "advanced-toggle","advanced","advanced-groups","advanced-reset",
@@ -1154,6 +1159,26 @@
           `已生成根目录订单 ${result.file}：${result.label} → ${result.targetPath}。` +
           " 现在请告诉管理本项目的 AI：“权重订单已生成，请重新检查根目录，先评估再等我批准。”";
         toast(`已生成 AI 权重订单：${result.label}`);
+      } catch (error) {
+        toast(error.message);
+      }
+    }
+
+    async function generateAiRecommendation() {
+      try {
+        const result = await api("/api/weight-order", {
+          method: "POST",
+          body: JSON.stringify({
+            mode: "recommend",
+            modelId: "ai-recommend",
+            notes: el["weight-order-notes"].value,
+            selectedConfig: configFromForm(),
+          }),
+        });
+        el["weight-order-status"].textContent =
+          `已生成 ${result.file}：模式 AI_RECOMMEND（为我推荐）。` +
+          " 请告诉管理本项目的 AI：“已生成‘为我推荐’订单，请重新检查根目录，先评估硬件并给我首选和备选，等我批准再下载。”";
+        toast("已生成“让 AI 为我推荐”权重订单");
       } catch (error) {
         toast(error.message);
       }
@@ -1986,6 +2011,7 @@
       renderPerformance();
     });
     el["performance-export"].addEventListener("click", exportPerformanceCsv);
+    el["request-ai-recommend"].addEventListener("click", generateAiRecommendation);
     el["save-weight-paths"].addEventListener("click", async () => {
       const paths = {};
       for (const field of serverState.weightPaths?.fields || []) {

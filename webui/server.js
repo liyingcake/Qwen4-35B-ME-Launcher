@@ -662,11 +662,18 @@ function resolvedAtomicWeightPaths() {
 }
 
 function createWeightOrder(input = {}) {
-  const model = MODELS.find((item) => item.id === input.modelId);
-  if (!model) throw new Error("未知权重方案");
-  const targetPath =
-    resolveWeightPathInput(input.targetPath) || resolvedWeightPaths()[model.pathKey];
-  const definition = WEIGHT_PATH_DEFINITIONS.find((item) => item.key === model.pathKey);
+  const recommendationRequested =
+    input.mode === "recommend" || input.modelId === "ai-recommend";
+  const model = recommendationRequested
+    ? null
+    : MODELS.find((item) => item.id === input.modelId);
+  if (!recommendationRequested && !model) throw new Error("未知权重方案");
+  const targetPath = recommendationRequested
+    ? resolveWeightPathInput(input.targetPath) || "由 AI 根据硬件、磁盘空间和现有目录布局推荐"
+    : resolveWeightPathInput(input.targetPath) || resolvedWeightPaths()[model.pathKey];
+  const definition = recommendationRequested
+    ? null
+    : WEIGHT_PATH_DEFINITIONS.find((item) => item.key === model.pathKey);
   const notes =
     typeof input.notes === "string"
       ? input.notes.trim().replace(/\r\n/g, "\n").slice(0, 4000)
@@ -684,19 +691,20 @@ function createWeightOrder(input = {}) {
     `创建时间: ${createdAt}`,
     "",
     "=== 人类选择 ===",
-    `方案名称: ${model.label}`,
-    `模型 ID: ${model.id}`,
-    `运行时: ${model.runtime}`,
-    `推荐方案: ${model.recommended ? "是" : "否"}`,
-    `当前安装状态: ${modelAvailable(model) ? "已检测到完整权重" : "未检测到或不完整"}`,
-    `目标位置类型: ${definition?.kind === "file" ? "单文件" : "目录"}`,
+    `选择模式: ${recommendationRequested ? "AI_RECOMMEND" : "EXPLICIT_SCHEME"}`,
+    `方案名称: ${recommendationRequested ? "为我推荐（人类尚未确定）" : model.label}`,
+    `模型 ID: ${recommendationRequested ? "ai-recommend" : model.id}`,
+    `运行时: ${recommendationRequested ? "由 AI 根据实际环境推荐" : model.runtime}`,
+    `推荐方案: ${recommendationRequested ? "待 AI 评估" : model.recommended ? "是" : "否"}`,
+    `当前安装状态: ${recommendationRequested ? "由 AI 检查现有环境后判断" : modelAvailable(model) ? "已检测到完整权重" : "未检测到或不完整"}`,
+    `目标位置类型: ${recommendationRequested ? "由 AI 推荐目录或文件" : definition?.kind === "file" ? "单文件" : "目录"}`,
     `目标路径: ${targetPath}`,
-    `界面路径设置键: ${model.pathKey}`,
-    `来源或模型卡: ${model.sourceUrl || "请根据项目文档和公开资料确认"}`,
-    `方案说明: ${model.detail}`,
+    `界面路径设置键: ${recommendationRequested ? "待 AI 推荐后配置" : model.pathKey}`,
+    `来源或模型卡: ${recommendationRequested ? "请比较项目资料、官方模型卡和必要的当前公开资料" : model.sourceUrl || "请根据项目文档和公开资料确认"}`,
+    `方案说明: ${recommendationRequested ? "人类拿不准，请结合真实硬件、已有环境、空间与性能目标推荐" : model.detail}`,
     "",
     "=== 界面当前配置 ===",
-    `运行模式: ${safeScalar(selected.runtime, model.runtime)}`,
+    `运行模式: ${safeScalar(selected.runtime, recommendationRequested ? "由 AI 推荐" : model.runtime)}`,
     `上下文档位: ${safeScalar(selected.context)}`,
     `并行数: ${safeScalar(selected.parallel)}`,
     `KV 格式: ${safeScalar(selected.kv)}`,
@@ -708,6 +716,13 @@ function createWeightOrder(input = {}) {
     notes || "无",
     "",
     "=== 给管理本项目的 AI ===",
+    ...(recommendationRequested
+      ? [
+          "特别说明: 本订单模式是 AI_RECOMMEND。人类拿不准或尚未确定方案；你必须先完成",
+          "硬件与现有环境评估，再给出首选和至少一个有意义的备选，说明各自大小、显存/",
+          "内存、速度、质量取舍及为什么适合这台机器。不得把“为我推荐”当成已批准下载。",
+        ]
+      : []),
     "1. 这是用户通过 WebUI 生成的预约订单；不要忽略它，也不要立即开始下载。",
     "2. 先只读检查实际硬件、驱动、磁盘、运行时和现有权重，核对目标路径。",
     "3. 根据项目资料、官方模型卡及必要的当前公开网络资料，先给出下载大小、",
@@ -725,8 +740,8 @@ function createWeightOrder(input = {}) {
     ok: true,
     file: "WEIGHT-ORDER.txt",
     createdAt,
-    modelId: model.id,
-    label: model.label,
+    modelId: recommendationRequested ? "ai-recommend" : model.id,
+    label: recommendationRequested ? "为我推荐" : model.label,
     targetPath,
   };
 }

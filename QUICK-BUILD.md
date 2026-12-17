@@ -1,14 +1,14 @@
-# Qwen4 本地运行环境快速构建指南
+# Qwen4-35B-ME-Launcher 本地运行环境快速构建指南
 
 核对日期：2026-12-10
 
-这份指南面向 Windows 11 x64，目标是在一台新电脑上重建当前 Qwen4/Strata/Basalt/
+这份指南面向 Windows 11 x64，目标是在一台新电脑上重建当前 Qwen4-35B-ME-Launcher / Strata / Basalt /
 llama.cpp/WebUI 环境。先按“最少依赖”安装；只有准备运行对应引擎时，才下载该引擎
 所需的大型运行包和权重。
 
-## 1. 当前已验证组合
+## 1. 示例机已验证组合
 
-| 组件 | 本机版本 | 说明 |
+| 组件 | 示例机版本 | 说明 |
 | --- | --- | --- |
 | Windows | Windows 11 x64 | 需要 PowerShell 5.1+，推荐另装 PowerShell 7 |
 | GPU | RTX 5090 Laptop 24 GB | Blackwell，compute capability 12.0 |
@@ -21,7 +21,7 @@ llama.cpp/WebUI 环境。先按“最少依赖”安装；只有准备运行对�
 | llama.cpp | b13019 | 当前 Qwen4 PLE/MTP 兼容构建 |
 | Qwen4 官方模型 | `Qwen/Qwen4-35B-A3B` | 35B 总参数、3B 激活参数 MoE |
 
-Node 24、Python 3.12.10、驱动 616.92 是当前实测值，不是所有组件的硬性最低值。
+Node 24、Python 3.12.10、驱动 616.92 是示例机实测值，不是所有组件的硬性最低值。
 Strata 自带 Python；只有 Basalt、Hugging Face 下载器和手工运行 Python 工具需要
 系统 Python。
 
@@ -31,7 +31,7 @@ Strata 自带 Python；只有 Basalt、Hugging Face 下载器和手工运行 Pyt
 
 ```text
 D:\AI\
-  Models\Qwen4\
+  Models\Qwen4-35B-ME-Launcher\
     README.md
     QUICK-BUILD.md
     webui\
@@ -57,7 +57,7 @@ D:\AI\
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File <新的Qwen4目录>\create-shortcuts.ps1
+  -File <新的 Qwen4-35B-ME-Launcher 目录>\create-shortcuts.ps1
 ```
 
 不要在安装包未解压完时删除 `current` 目录。`current` 可指向具体版本目录；
@@ -227,7 +227,7 @@ Strata-0.2.29-windows-x64-setup.exe
 ee51b93df5ef0d445b1226ab2429ac0eabbe085385381bc356b684cd36c72d29
 ```
 
-本机备份：
+示例备份：
 
 ```text
 D:\AI\Strata\setup\strata-control-0.1.78-windows-x86_64.zip
@@ -284,7 +284,7 @@ Qwen4-35B-A3B-MTP.strata
 Qwen4-35B-A3B-Vision.strata
 ```
 
-本机目录：
+示例目录：
 
 ```text
 D:\AI\Strata\models\qwen4-35b-a3b
@@ -308,7 +308,7 @@ D:\AI\Strata\models\qwen4-35b-a3b
 5304f24af6e6446ad4208d885775e7c1b40a9d9140ae776e1943d18eefd3ec8d
 ```
 
-本机备份：
+示例备份：
 
 ```text
 D:\AI\Basalt\setup\basalt-v0.7.2-windows-x64.zip
@@ -415,7 +415,7 @@ ISTA-DASLab：
 ```powershell
 hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF `
   --include "*IQ3_XXS*.gguf" "ngram/*BF16*" "mmproj-*" `
-  --local-dir D:\AI\Models\Qwen4\ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF
+  --local-dir D:\AI\Models\Qwen4-35B-ME-Launcher\ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF
 ```
 
 Unsloth：
@@ -430,7 +430,7 @@ AtomicChat Uncensored：
 ```powershell
 hf download AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF `
   --include "*AD-IQ2_XS*.gguf" "mmproj-Qwen4-35B-A3B-BF16.gguf" `
-  --local-dir D:\AI\Models\Qwen4\AtomicChat--Qwen4-35B-A3B-Uncensored-GGUF
+  --local-dir D:\AI\Models\Qwen4-35B-ME-Launcher\AtomicChat--Qwen4-35B-A3B-Uncensored-GGUF
 ```
 
 ## 7. 安装 WebUI
@@ -438,7 +438,7 @@ hf download AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF `
 WebUI 不需要 npm 包：
 
 ```powershell
-cd D:\AI\Models\Qwen4\webui
+cd D:\AI\Models\Qwen4-35B-ME-Launcher\webui
 node --check server.js
 node server.js
 ```
@@ -453,7 +453,7 @@ http://127.0.0.1:8890/
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4\create-shortcuts.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\create-shortcuts.ps1
 ```
 
 OpenAI 兼容地址：
@@ -470,7 +470,7 @@ http://127.0.0.1:8890/v1
 
 ## 8. 推荐启动方式
 
-### 24 GB / 本机质量优先
+### 示例机 24 GB / 质量优先
 
 llama.cpp / Strata / Basalt 共用同一个 WebUI 提供商入口：
 
@@ -522,9 +522,9 @@ py -3.12 --version
 nvidia-smi
 Test-Path D:\AI\Strata\terminal\current\python\python.exe
 Test-Path D:\AI\Basalt\current\bin\basalt.exe
-Test-Path D:\AI\Models\Qwen4\webui\server.js
+Test-Path D:\AI\Models\Qwen4-35B-ME-Launcher\webui\server.js
 
-node --check D:\AI\Models\Qwen4\webui\server.js
+node --check D:\AI\Models\Qwen4-35B-ME-Launcher\webui\server.js
 Invoke-RestMethod http://127.0.0.1:8890/api/status
 ```
 
@@ -688,11 +688,11 @@ D:\AI\Basalt\current\THIRD_PARTY_LICENSES
 ```text
 D:\AI\Strata\setup\strata-control-0.1.78-windows-x86_64.zip
 D:\AI\Basalt\setup\basalt-v0.7.2-windows-x64.zip
-D:\AI\Models\Qwen4\webui\
-D:\AI\Models\Qwen4\runtime-paths.ps1
-D:\AI\Models\Qwen4\start-control.ps1
-D:\AI\Models\Qwen4\Qwen4-Control.cmd
-D:\AI\Models\Qwen4\create-shortcuts.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\webui\
+D:\AI\Models\Qwen4-35B-ME-Launcher\runtime-paths.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\start-control.ps1
+D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.cmd
+D:\AI\Models\Qwen4-35B-ME-Launcher\create-shortcuts.ps1
 ```
 
 权重大文件建议分别保留目录和 SHA-256 记录，不必复制进 WebUI 仓库。Strata 引擎、

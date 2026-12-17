@@ -1,4 +1,4 @@
-# Qwen4 双引擎启动方案
+# Qwen4-35B-ME-Launcher 多方案与参数建议
 
 当前 WebUI 把 Strata 和 Basalt 放在同一个控制面板中。二者共享
 `http://127.0.0.1:8890/v1`，但同一时间只能启动一个，因为它们都使用
@@ -15,9 +15,9 @@ GPU 0，并且需要占用完整的 24 GB 级显存。
 - 视觉：CPU
 - 原生 pack 与 K8V4 的对照方案
 
-这个方案已经在本机启动成功，负载约为 23.4 GiB 显存。适合保持 Qwen4
+这个方案已经在示例机启动成功，负载约为 23.4 GiB 显存。适合保持 Qwen4
 原版行为谱系，同时测试 512K 长上下文。长上下文实测吞吐约 17.7 tok/s，
-因此它不是本机当前实测首选的性能档。
+因此它不是示例机实测首选的性能档。
 
 ## 方案 B：Strata IQ3_XXS 省显存/常驻内存档（实测首选）
 
@@ -65,7 +65,7 @@ KV resident 不兼容，因此此方案明确使用 int8 KV。它适合把尽可
 - `--drafter dflash2`
 - `--spec 5`
 
-本机实测 Balanced 标准配置下的 Basalt 90 token 解码约 138 tok/s；
+示例机实测 Balanced 标准配置下的 Basalt 90 token 解码约 138 tok/s；
 DFlash2 参与了草稿生成。Basalt 0.7.2 不接受 Strata 的 `--draft-conf`
 参数，因此极速档使用 Basalt 自身的 DFlash2 草稿策略，避免启动失败。
 快速方案的另一轮短输出实测为 122.7 tok/s，80 个输出 token 的草稿
@@ -86,13 +86,13 @@ DFlash2 参与了草稿生成。Basalt 0.7.2 不接受 Strata 的 `--draft-conf`
 
 该版本有意移除原版的拒答与部分对齐行为，不能当作官方 Qwen4 的等价替代。
 IQ2_XS 是在 24 GB 显存和 512K×2 目标下比 IQ3_S / IQ4_XS 更现实的量化档。
-本机实测单请求约 10.9 tok/s，双请求聚合约 9.5 tok/s；当前 CUDA 构建会把
+示例机实测单请求约 10.9 tok/s，双请求聚合约 9.5 tok/s；当前 CUDA 构建会把
 K8V4 转为 F16 参与 FlashAttention，因此它适合行为需求而不是首选吞吐路线。
 独立入口：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4\start-qwen4-atomic-uncensored.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\start-qwen4-atomic-uncensored.ps1
 ```
 
 ## 方案 F：Basalt NVFP4 · 8G 显存 / 32G 内存
@@ -110,22 +110,22 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 - 推测解码：关闭
 
 8 GB 实机上固定 1024 槽可能被拒绝，auto 会按桌面已占用显存后的余量适配；
-本机 24 GB 测试档的短请求显存约 7.1 GiB。
+示例机 24 GB 测试档的短请求显存约 7.1 GiB。
 WebUI 可把 1024 改成 512、768、1536、2048 或 0（自动）等值；Basalt
 使用精确的 `--expert-cache N`。Strata 路线同样可填 GPU 专家预算，
-它通过 `--set expert-cache=N` 传入；实际槽数由权重和引擎换算，本机
+它通过 `--set expert-cache=N` 传入；实际槽数由权重和引擎换算，示例机
 IQ3_XXS 实测 512 预算得到 586 个槽。
 独立入口：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File D:\AI\Models\Qwen4\start-basalt-8g32g.ps1
+  -File D:\AI\Models\Qwen4-35B-ME-Launcher\start-basalt-8g32g.ps1
 ```
 
 另有 **ISTA · 8G 显存 / 32G 内存** 路线：llama.cpp 使用 `--cpu-moe`，
 路由专家留在内存，128K、1 并行、CPU 视觉。
 
-Strata IQ3_XXS 优化档本机实测：
+Strata IQ3_XXS 优化档示例机实测：
 
 - 三次 180 token 顺序请求：墙钟 0.51 / 0.34 / 0.35 秒
 - 引擎报告解码速度约 538.6 / 563.9 / 562.3 tok/s

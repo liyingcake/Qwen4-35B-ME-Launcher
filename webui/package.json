@@ -1,9 +1,15 @@
 {
-  "name": "qwen4-control",
-  "version": "1.1.2",
+  "name": "qwen4-35b-me-launcher",
+  "version": "1.2.0",
+  "description": "Multi-profile Qwen4-35B-A3B launcher with a WebUI and local performance indicators",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
   }
 }

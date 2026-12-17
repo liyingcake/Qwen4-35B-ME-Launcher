@@ -46,7 +46,7 @@ foreach ($required in @($serverJs, $startWebui, $nodeExe)) {
 }
 
 if ($ValidateOnly) {
-  Write-Host "Qwen4 Control launcher prerequisites: OK" -ForegroundColor Green
+  Write-Host "Qwen4-35B-ME-Launcher prerequisites: OK" -ForegroundColor Green
   Write-Host "Node: $nodeExe"
   Write-Host "WebUI: $serverJs"
   Write-Host "URL: $baseUrl/"
@@ -93,7 +93,7 @@ $launcherArgs = @(
   '-Port', "$Port"
 )
 
-Write-Host "Starting Qwen4 Control on $baseUrl ..."
+Write-Host "Starting Qwen4-35B-ME-Launcher on $baseUrl ..."
 $launcher = Start-Process `
   -FilePath 'powershell.exe' `
   -ArgumentList $launcherArgs `
@@ -123,7 +123,7 @@ if (-not $ready) {
   if (Test-Path -LiteralPath $stderr) {
     Get-Content -LiteralPath $stderr -Tail 40
   }
-  throw 'Qwen4 Control did not become ready'
+  throw 'Qwen4-35B-ME-Launcher did not become ready'
 }
 
 if (-not $state.provider.online -and $priorConfig) {
@@ -151,6 +151,6 @@ if (-not $NoBrowser) {
   Start-Process "$baseUrl/"
 }
 
-Write-Host "Qwen4 Control ready: $baseUrl/" -ForegroundColor Green
+Write-Host "Qwen4-35B-ME-Launcher ready: $baseUrl/" -ForegroundColor Green
 Write-Host "Provider: $baseUrl/v1"
 exit 0

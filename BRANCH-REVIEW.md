@@ -3,11 +3,11 @@
 审阅对象：
 
 ```text
-D:\AI\Models\Qwen4\Qwen4小显存改分支
+D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4小显存改分支
 ```
 
-分支来自一台 RTX 5060 Laptop 8 GB / 31 GB RAM 机器。主版本先建立了
-Git 基线 `c66149c`，随后只移植实现清楚的通用能力，没有整份覆盖主版本。
+分支来自一台 RTX 5060 Laptop 8 GB / 31 GB RAM 示例机器。主版本先建立了
+Git 基线 `707dbc4`，随后只移植实现清楚的通用能力，没有整份覆盖主版本。
 
 ## 已采纳
 
@@ -34,7 +34,7 @@ webui/public/help/terms.zh-CN.json
 “快速方案”顶部新增“保存当前参数为预设”。
 
 - 保存完整运行参数和高级参数
-- 最多保留 30 个本机预设
+- 最多保留 30 个本地预设
 - 显示为虚线卡片，可一键应用或单独删除
 - 使用 localStorage，不上传服务器
 
@@ -49,7 +49,7 @@ webui/public/help/terms.zh-CN.json
 
 留空表示自动。高级覆盖在资源方案之后应用，因此同名参数以高级值为准。
 
-本机实测高级覆盖能进入最终命令并成功启动，测试后已恢复自动配置。
+示例机实测高级覆盖能进入最终命令并成功启动，测试后已恢复自动配置。
 
 ### 4. 推理档位与预算
 
@@ -85,7 +85,8 @@ Basalt 增加：
 
 ### 7. 启动可靠性
 
-- 支持 `AI\Models\Qwen4` 和 `AI\Qwen4` 两种目录布局
+- 支持 `AI\Models\Qwen4-35B-ME-Launcher` 和
+  `AI\Qwen4-35B-ME-Launcher` 两种目录布局
 - Node 不在 PATH 时尝试常见安装目录
 - 旧 WebUI 已经退出时，从 `webui/state.json` 恢复上次模型配置
 

@@ -1,4 +1,4 @@
-# Qwen4 Control 环境要求
+# Qwen4-35B-ME-Launcher 环境要求
 
 本文只声明依赖，不下载、不捆绑安装器或模型权重。具体官方地址见
 `QUICK-BUILD.md`。
@@ -19,7 +19,7 @@
 最小启动：
 
 ```powershell
-node D:\AI\Models\Qwen4\webui\server.js
+node D:\AI\Models\Qwen4-35B-ME-Launcher\webui\server.js
 ```
 
 ## B. Strata 最小环境
@@ -79,8 +79,8 @@ Basalt 的 Python 依赖由归档内 `requirements.txt` 声明，不随本发布
 ```text
 AI\
   Models\
-    Qwen4\
-      Qwen4-Control.cmd
+    Qwen4-35B-ME-Launcher\
+      Qwen4-35B-ME-Launcher.cmd
       webui\
       README.md
       REQUIREMENTS.md

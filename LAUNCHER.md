@@ -1,10 +1,10 @@
-# Qwen4 启动器、路径与参数继承
+# Qwen4-35B-ME-Launcher 启动器、路径与参数继承
 
 ## 启动链路
 
 ```text
-桌面快捷方式 / Qwen4 控制台.lnk
-  -> Qwen4-Control.cmd
+桌面快捷方式 / Qwen4-35B-ME-Launcher.lnk
+  -> Qwen4-35B-ME-Launcher.cmd
   -> start-control.ps1
   -> webui/start-webui.ps1
   -> node webui/server.js
@@ -20,18 +20,18 @@
 
 ```text
 AI\
-  Models\Qwen4\
+  Models\Qwen4-35B-ME-Launcher\
   Strata\
   Basalt\
   Unsloth\
 ```
 
-脚本从 `Models\Qwen4` 反向找到 `AI`，不再依赖固定的 `D:\AI`。移动后如果桌面
+脚本从 `Models\Qwen4-35B-ME-Launcher` 反向找到 `AI`，不再依赖固定的 `D:\AI`。移动后如果桌面
 快捷方式失效，运行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File <新的Qwen4目录>\create-shortcuts.ps1
+  -File <新的 Qwen4-35B-ME-Launcher 目录>\create-shortcuts.ps1
 ```
 
 如果另一台机器不采用上述同级结构，可继承或临时设置这些环境变量：
@@ -83,14 +83,14 @@ WebUI 只在启动时设置引擎默认值。命令行参数优先级高于配�
 
 - Basalt `basaltExpertCache=N` 是实际 GPU 专家槽硬限制，`0` 为自动。
 - Strata `strataExpertCache=N` 是 GPU 专家块预算，`0` 为自动。IQ3 权重上
-  引擎会按权重把预算换算成实际槽数；本机 IQ3_XXS 实测 512 → 586 槽，
+  引擎会按权重把预算换算成实际槽数；示例机 IQ3_XXS 实测 512 → 586 槽，
   因此界面上不把它标成精确槽数。
 
 ## 快捷方式
 
 - `%USERPROFILE%\Desktop\Qwen4-35B-ME-Launcher.lnk`
-- `D:\AI\Models\Qwen4\Qwen4-Control.lnk`
-- `D:\AI\Models\Qwen4\Qwen4-Control.cmd`
+- `D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.lnk`
+- `D:\AI\Models\Qwen4-35B-ME-Launcher\Qwen4-35B-ME-Launcher.cmd`
 
 快捷方式本身保存的是绝对路径；移动目录后重新运行 `create-shortcuts.ps1`
-即可重建。`Qwen4-Control.cmd` 与 PowerShell 脚本使用自身目录，不需要修改。
+即可重建。`Qwen4-35B-ME-Launcher.cmd` 与 PowerShell 脚本使用自身目录，不需要修改。

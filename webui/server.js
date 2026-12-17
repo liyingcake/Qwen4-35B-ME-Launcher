@@ -5,6 +5,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  isAllowedManagerOrigin,
+  isAllowedManagerRequest,
+  isLoopbackHostname,
+} from "./security.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const QWEN_ROOT = path.resolve(process.env.QWEN_ROOT || path.join(__dirname, ".."));
@@ -61,6 +66,11 @@ const UNSLOTH_MODEL_DIR = path.resolve(
 const BACKEND_PORT = Number(process.env.QWEN_BACKEND_PORT || 18889);
 const MANAGER_PORT = Number(process.env.QWEN_WEBUI_PORT || 8890);
 const MANAGER_HOST = process.env.QWEN_WEBUI_HOST || "127.0.0.1";
+if (!isLoopbackHostname(MANAGER_HOST)) {
+  throw new Error(
+    "QWEN_WEBUI_HOST 只允许 127.0.0.1、localhost 或 ::1；Qwen4-35B-ME-Launcher 不对局域网或公网开放管理界面。",
+  );
+}
 const STATE_FILE = path.join(__dirname, "state.json");
 const LOG_DIR = path.join(__dirname, "logs");
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -296,7 +306,7 @@ const PROFILES = [
   {
     id: "strata-balanced",
     title: "Strata Balanced",
-    note: "原厂平衡档：K8V4；本机长上下文约为 17.7 tok/s",
+    note: "原厂平衡档：K8V4；示例机长上下文约为 17.7 tok/s",
     config: { runtime: "strata", modelId: "strata-balanced", context: 524288, parallel: 2, kv: "k8v4" },
   },
   {
@@ -1553,7 +1563,6 @@ function sendJson(response, status, data) {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
     "Cache-Control": "no-store",
-    "Access-Control-Allow-Origin": "*",
   });
   response.end(body);
 }
@@ -1625,14 +1634,22 @@ function serveStatic(response, requestPath) {
 }
 
 const server = http.createServer(async (request, response) => {
-  const url = new URL(request.url || "/", `http://${request.headers.host || "127.0.0.1"}`);
+  if (!isAllowedManagerRequest(request, MANAGER_PORT)) {
+    sendJson(response, 403, { error: "管理界面只允许从本机同源访问" });
+    return;
+  }
+  const url = new URL(request.url || "/", "http://127.0.0.1");
   try {
     if (request.method === "OPTIONS") {
-      response.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      });
+      const origin = request.headers.origin;
+      const headers = { Allow: "GET, POST, OPTIONS", "Cache-Control": "no-store" };
+      if (origin && isAllowedManagerOrigin(origin, MANAGER_PORT)) {
+        headers["Access-Control-Allow-Origin"] = origin;
+        headers["Access-Control-Allow-Headers"] = "Content-Type";
+        headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+        headers.Vary = "Origin";
+      }
+      response.writeHead(204, headers);
       response.end();
       return;
     }
@@ -1714,7 +1731,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(MANAGER_PORT, MANAGER_HOST, async () => {
-  recordLog(`Qwen4 Control 已启动：http://${MANAGER_HOST}:${MANAGER_PORT}`);
+  recordLog(`Qwen4-35B-ME-Launcher 已启动：http://${MANAGER_HOST}:${MANAGER_PORT}`);
   if (await backendOnline()) manager.status = "running";
 });
 

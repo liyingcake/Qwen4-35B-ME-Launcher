@@ -1,7 +1,7 @@
 const endpoint = process.env.QWEN_CDP_ENDPOINT || "http://127.0.0.1:9230";
 const tabs = await fetch(`${endpoint}/json`).then((response) => response.json());
 const page = tabs.find((tab) => tab.type === "page" && tab.url.includes("127.0.0.1:8890"));
-if (!page) throw new Error("Qwen4 Control page not found");
+if (!page) throw new Error("Qwen4-35B-ME-Launcher page not found");
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 const pending = new Map();

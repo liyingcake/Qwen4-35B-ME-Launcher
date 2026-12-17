@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run security unit tests
+        working-directory: webui
+        run: npm test
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem -Recurse -File -Include *.js,*.mjs |
+            Where-Object { $_.FullName -notmatch '\\node_modules\\' } |
+            ForEach-Object {
+              node --check -- $_.FullName
+              if ($LASTEXITCODE -ne 0) { $failed += $_.FullName }
+            }
+          if ($failed.Count) { throw "JavaScript syntax failures: $($failed -join ', ')" }
+
+      - name: Check launcher prerequisites
+        shell: powershell
+        run: .\start-control.ps1 -ValidateOnly

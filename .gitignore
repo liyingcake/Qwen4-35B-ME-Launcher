@@ -23,6 +23,18 @@ webui/logs/
 webui/backup/
 webui/public/tests/
 *.log
+*.pid
+
+# Secrets and local credential material
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.token
+secrets/
+data/config*.json
+data/usage*.jsonl
 
 # Local machine shortcuts and caches
 *.lnk

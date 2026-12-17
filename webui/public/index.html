@@ -88,13 +88,30 @@
     .model-source:hover { text-decoration: underline; }
     .model-card .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .model-name { font-weight: 700; font-size: 14px; }
+    .model-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .tag { font-size: 10px; border-radius: 999px; padding: 4px 7px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
     .tag.strata { color: var(--cyan); border-color: rgba(88,225,232,.35); }
     .tag.llama { color: var(--blue); border-color: rgba(115,167,255,.35); }
     .tag.basalt { color: #d8a7ff; border-color: rgba(216,167,255,.35); }
     .tag.placeholder { color: var(--amber); border-color: rgba(255,195,92,.35); }
+    .recommend-tag { color: #ffd28a; border-color: rgba(255,195,92,.52); background: rgba(255,195,92,.1); font-weight: 700; }
     .model-sub { margin-top: 9px; color: #b9ccd6; font-size: 12px; line-height: 1.5; }
     .model-detail { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .model-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .order-weight { border: 1px solid rgba(255,195,92,.35); background: rgba(255,195,92,.07); color: #f0cf98; border-radius: 9px; padding: 5px 8px; font-size: 10px; }
+    .order-weight:hover { border-color: #ffd28a; }
+    .weight-help { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; line-height: 1.65; }
+    .weight-help .term { color: #9fe8c9; }
+    .weight-order-banner { margin-bottom: 14px; padding: 10px 12px; border: 1px solid rgba(255,195,92,.26); border-radius: 11px; background: rgba(255,195,92,.055); color: #dfc79c; font-size: 11px; line-height: 1.6; }
+    .weight-order-notes { min-height: 58px !important; margin-top: 6px; font-size: 11px; }
+    .weight-path-box { margin-top: 18px; border: 1px solid var(--line); border-radius: 13px; background: #09151e; padding: 12px 14px; }
+    .weight-path-box summary { cursor: pointer; color: #cfe0e8; font-size: 12px; font-weight: 650; }
+    .weight-path-fields { display: grid; gap: 12px; margin-top: 14px; }
+    .weight-path-row { display: grid; gap: 6px; }
+    .weight-path-label { color: #c7d8e0; font-size: 11px; font-weight: 650; }
+    .weight-path-input-row { display: flex; gap: 8px; align-items: stretch; }
+    .weight-path-input-row input { flex: 1; min-width: 0; font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; }
+    .weight-path-note { color: var(--muted); font-size: 10.5px; line-height: 1.5; }
     .profiles { display: flex; flex-wrap: wrap; gap: 8px; }
     .preset-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
     .btn.small { padding: 6px 10px; font-size: 11px; }
@@ -309,7 +326,30 @@
             <div class="panel-sub">只列出本机已登记方案</div>
           </div>
           <div class="panel-body">
+            <div class="weight-help hint">
+              <span class="term" data-term="weight-paths">权重怎么放、怎么下载？</span>
+              <span class="term" data-term="ai-custody">你可以把当前实例交给 AI 来托管、部署、维护和下载所需权重</span>
+              <span class="term" data-term="weight-order">权重订单与 AI 协作原理</span>
+            </div>
+            <div id="weight-order-status" class="weight-order-banner">
+              想下载或迁移权重？即使当前未安装，也可以点击任意方案下方的“预约下载 / 生成权重订单”。
+              系统会在项目根目录生成 <code>WEIGHT-ORDER.txt</code>，让接管的 AI 读取你的选择、先评估大小与性能，再等你批准后下载和配置。
+            </div>
+            <label class="metric-label" for="weight-order-notes">订单备注（可选，会原样写入 WEIGHT-ORDER.txt）</label>
+            <textarea id="weight-order-notes" class="weight-order-notes" placeholder="例如：想用 8G 显存档；优先放到 E:\AI\Models；请先估算大小和速度，等我确认再下载。"></textarea>
             <div id="models" class="model-grid"></div>
+            <details class="weight-path-box">
+              <summary>手动指定权重位置、路径与文件夹</summary>
+              <div class="hint section-gap">
+                可输入或粘贴绝对路径，也可用系统选择器选择目录/文件。留空并保存会恢复该方案的默认位置；
+                尚未下载时也可以填写目标路径并生成预约订单。
+              </div>
+              <div id="weight-path-fields" class="weight-path-fields"></div>
+              <div class="actions">
+                <button id="save-weight-paths" class="btn small">保存权重路径</button>
+                <button id="reset-weight-paths" class="btn ghost small">全部恢复默认路径</button>
+              </div>
+            </details>
           </div>
         </section>
 
@@ -647,7 +687,7 @@
 
   <script>
     const ids = [
-      "status-pill","status-text","profiles","user-presets","only-available","save-preset","preset-hint","models","contexts","context-detail",
+      "status-pill","status-text","profiles","user-presets","only-available","save-preset","preset-hint","models","weight-order-status","weight-order-notes","weight-path-fields","save-weight-paths","reset-weight-paths","contexts","context-detail",
       "context-mode","parallel","kv","reasoning","mtp","vision","tuning","memory-profile",
       "basalt-expert-cache","strata-expert-cache","expert-hint","loras","lora-hint",
       "advanced-toggle","advanced","advanced-groups","advanced-reset",
@@ -994,7 +1034,6 @@
       for (const id of ordered) {
         const model = serverState.models.find((item) => item.id === id);
         if (!model) continue;
-        if (onlyAvailable && !model.installed) continue;
         const disabled = !model.installed;
         const item = document.createElement("div");
         item.className = "model-item";
@@ -1004,7 +1043,10 @@
         button.innerHTML = `
           <div class="top">
             <span class="model-name">${model.label}</span>
-            <span class="tag ${model.runtime}">${model.runtime === "strata" ? "STRATA" : model.runtime === "llama" ? "LLAMA" : model.runtime === "basalt" ? "BASALT" : "OTHER"}</span>
+            <span class="model-tags">
+              ${model.recommended ? '<span class="tag recommend-tag">推荐</span>' : ""}
+              <span class="tag ${model.runtime}">${model.runtime === "strata" ? "STRATA" : model.runtime === "llama" ? "LLAMA" : model.runtime === "basalt" ? "BASALT" : "OTHER"}</span>
+            </span>
           </div>
           <div class="model-sub">${model.subtitle}</div>
           <div class="model-detail">${model.detail}${disabled ? " · 未安装" : ""}</div>`;
@@ -1017,6 +1059,14 @@
           syncForm();
         });
         item.append(button);
+        const footer = document.createElement("div");
+        footer.className = "model-actions";
+        const order = document.createElement("button");
+        order.className = "order-weight";
+        order.textContent = "预约下载 / 生成权重订单";
+        order.title = "即使未安装或未选择，也可以生成 WEIGHT-ORDER.txt 交给 AI";
+        order.addEventListener("click", () => generateWeightOrder(model));
+        footer.append(order);
         if (model.sourceUrl) {
           const source = document.createElement("a");
           source.className = "model-source";
@@ -1024,9 +1074,88 @@
           source.target = "_blank";
           source.rel = "noreferrer";
           source.textContent = "Hugging Face 模型卡 ↗";
-          item.append(source);
+          footer.prepend(source);
         }
+        item.append(footer);
         el.models.append(item);
+      }
+    }
+
+    function renderWeightPaths() {
+      const data = serverState?.weightPaths;
+      if (!data?.fields) return;
+      el["weight-path-fields"].replaceChildren();
+      for (const field of data.fields) {
+        const row = document.createElement("div");
+        row.className = "weight-path-row";
+        const label = document.createElement("label");
+        label.className = "weight-path-label";
+        label.htmlFor = `weight-path-${field.key}`;
+        label.textContent = `${field.label}${field.overridden ? " · 已自定义" : " · 默认"}`;
+        const inputRow = document.createElement("div");
+        inputRow.className = "weight-path-input-row";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.id = `weight-path-${field.key}`;
+        input.value = field.value || "";
+        input.placeholder = field.defaultValue;
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.className = "btn ghost small";
+        pick.textContent = field.kind === "file" ? "选择文件" : "选择文件夹";
+        pick.addEventListener("click", async () => {
+          const oldText = pick.textContent;
+          pick.disabled = true;
+          pick.textContent = "等待选择…";
+          toast("请在弹出的系统窗口中为“" + field.label + "”选择路径");
+          try {
+            const result = await api("/api/weight-paths/pick", {
+              method: "POST",
+              body: JSON.stringify({ key: field.key, initial: input.value }),
+            });
+            if (result.path) {
+              input.value = result.path;
+              toast("已选中路径，点击“保存权重路径”后生效");
+            } else {
+              toast("已取消路径选择");
+            }
+          } catch (error) {
+            toast(error.message);
+          } finally {
+            pick.disabled = false;
+            pick.textContent = oldText;
+          }
+        });
+        inputRow.append(input, pick);
+        const note = document.createElement("div");
+        note.className = "weight-path-note";
+        note.textContent = field.note;
+        row.append(label, inputRow, note);
+        el["weight-path-fields"].append(row);
+      }
+    }
+
+    async function generateWeightOrder(model) {
+      const pathInput = document.getElementById(`weight-path-${model.pathKey}`);
+      const targetPath = pathInput?.value.trim() || serverState.weightPaths.values[model.pathKey];
+      try {
+        const result = await api("/api/weight-order", {
+          method: "POST",
+          body: JSON.stringify({
+            modelId: model.id,
+            targetPath,
+            notes: el["weight-order-notes"].value,
+            selectedConfig: configFromForm(),
+          }),
+        });
+        el["weight-order-status"].textContent =
+          `已生成根目录订单 ${result.file}：${result.label} → ${result.targetPath}。` +
+          " 现在请告诉管理本项目的 AI：“权重订单已生成，请重新检查根目录，先评估再等我批准。”";
+        toast(`已生成 AI 权重订单：${result.label}`);
+      } catch (error) {
+        toast(error.message);
       }
     }
 
@@ -1634,6 +1763,7 @@
       try {
         serverState = await api("/api/status");
         applyDraftFromServer();
+        if (!el["weight-path-fields"].childElementCount) renderWeightPaths();
         if (!el.profiles.childElementCount) renderProfiles();
         syncForm();
         renderStatus();
@@ -1856,6 +1986,34 @@
       renderPerformance();
     });
     el["performance-export"].addEventListener("click", exportPerformanceCsv);
+    el["save-weight-paths"].addEventListener("click", async () => {
+      const paths = {};
+      for (const field of serverState.weightPaths?.fields || []) {
+        paths[field.key] = document.getElementById(`weight-path-${field.key}`)?.value.trim() || "";
+      }
+      try {
+        const result = await api("/api/settings/weight-paths", {
+          method: "POST",
+          body: JSON.stringify({ paths }),
+        });
+        serverState.weightPaths = result.weightPaths;
+        renderWeightPaths();
+        await refresh();
+        toast("权重路径已保存并重新检测安装状态");
+      } catch (error) { toast(error.message); }
+    });
+    el["reset-weight-paths"].addEventListener("click", async () => {
+      try {
+        const result = await api("/api/settings/weight-paths", {
+          method: "POST",
+          body: JSON.stringify({ reset: true }),
+        });
+        serverState.weightPaths = result.weightPaths;
+        renderWeightPaths();
+        await refresh();
+        toast("已全部恢复默认权重路径");
+      } catch (error) { toast(error.message); }
+    });
     el["strict-request-guard"].addEventListener("change", async (event) => {
       const requested = event.target.checked;
       try {

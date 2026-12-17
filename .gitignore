@@ -26,6 +26,8 @@ webui/backup/
 webui/public/tests/
 *.log
 *.pid
+/WEIGHT-ORDER.txt
+/WEIGHT-ORDER.txt.tmp
 
 # Secrets and local credential material
 .env

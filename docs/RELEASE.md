@@ -16,6 +16,7 @@ GitHub Release 的控制面包只包含运行管理界面所需的小文件：
 - `.gguf`、`.strata`、`.basalt`、`.safetensors` 等权重
 - LoRA、视觉投影和用户自行下载的模型
 - 运行日志、`state.json`、`settings.json`、PID、测试截图和 benchmark 结果
+- 根目录的 `WEIGHT-ORDER.txt` 预约订单
 - `.env`、令牌、密钥、配置备份和使用记录
 - llama.cpp、Basalt、Strata、CUDA、Python 或 Node.js 安装目录
 
@@ -29,7 +30,7 @@ D:\AI\
   Models\
     Qwen4-35B-ME-Launcher\       <- 控制面或源码解压到这里
       Qwen4-35B-ME-Launcher.cmd
-      README.md / LICENSE.md
+      README.md / AGENTS.md / LICENSE.md
       config\
       docs\
       scripts\

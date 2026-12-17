@@ -63,3 +63,21 @@ $script:QwenBasaltModel = if ($env:BASALT_MODEL) {
 } else {
   [IO.Path]::Combine($QwenBasaltRoot, 'models', 'Qwen4-35B-A3B-NVFP4.basalt')
 }
+
+# Apply WebUI path overrides to standalone scripts; environment variables still win.
+$settingsPath = Join-Path $QwenRoot 'webui\settings.json'
+if (Test-Path -LiteralPath $settingsPath) {
+  try {
+    $savedSettings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+    $savedPaths = $savedSettings.weightPaths
+    if (-not $env:QWEN_ISTA_MODEL_DIR -and $savedPaths.istaIq3Dir) {
+      $script:QwenIstaModelDir = [IO.Path]::GetFullPath($savedPaths.istaIq3Dir)
+    }
+    if (-not $env:QWEN_ATOMIC_MODEL_DIR -and $savedPaths.atomicDir) {
+      $script:QwenAtomicModelDir = [IO.Path]::GetFullPath($savedPaths.atomicDir)
+    }
+    if (-not $env:BASALT_MODEL -and $savedPaths.basaltModel) {
+      $script:QwenBasaltModel = [IO.Path]::GetFullPath($savedPaths.basaltModel)
+    }
+  } catch {}
+}

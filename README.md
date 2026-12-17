@@ -7,6 +7,26 @@
 > 当前是面向 Windows x64 的技术预览。发布包只包含启动器、WebUI 和文档，
 > 不包含模型权重、LoRA、推理引擎或 CUDA/Python/Node.js 安装包。
 
+## AI 接手时先等待权重订单
+
+如果你让 AI 接管部署、维护或下载权重，**默认先不要猜要装哪一种，也不要立即下载**。
+先在 WebUI 的“权重”面板选择方案、目标路径并点击“预约下载 / 生成权重订单”。
+
+接管的 AI 应遵循：
+
+1. 开始时检查项目根目录是否有 `WEIGHT-ORDER.txt`。没有就暂停大文件下载，
+   提醒用户先生成订单，然后等待用户明确说“订单已生成，请重新检查根目录”。
+2. 再次检查并读取 `WEIGHT-ORDER.txt`，同时核对当前硬件、驱动、磁盘、运行时、
+   已有权重与目标路径。
+3. 先向用户报告所选方案的下载大小、预计显存/内存、可行参数、速度和风险；
+   不确定时允许查阅项目资料和当前公开的官方模型卡/文档，但不能编造性能。
+4. **只有用户明确批准后**，才下载权重、核对大小或 SHA-256、放到指定路径并配置。
+5. 用户可直接把想部署的模式界面截图给 AI。AI 应识别截图中的方案与参数，
+   再结合订单、项目资料和实际硬件确认。
+
+完整协议与订单字段见 [AI-WEIGHT-ORDER.md](./docs/AI-WEIGHT-ORDER.md)。
+支持项目指令文件的 AI 也会自动读取根目录 [AGENTS.md](./AGENTS.md)。
+
 ## 推荐：让本地 AI 先读项目，再为本机部署
 
 仓库内的说明文件足以让本地 AI 编程助手完成环境盘点、安装规划与参数建议。
@@ -14,7 +34,12 @@
 
 ```text
 请先阅读 README.md，以及 docs/ 下的 REQUIREMENTS.md、QUICK-BUILD.md、
-LAUNCHER.md、DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
+LAUNCHER.md、DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md、RELEASE.md
+和 AI-WEIGHT-ORDER.md。
+
+重要：先检查项目根目录有没有 WEIGHT-ORDER.txt。如果没有，请先暂停下载，
+提醒我在 WebUI 生成权重订单；等我明确说“订单已生成，请重新检查根目录”后，
+再读取订单并重新检查硬件和环境。不要在我批准前下载大文件。
 
 然后只读检查我的系统版本、CPU、内存、GPU 型号与驱动、磁盘剩余空间，
 以及已经安装的 Node.js、Python、Strata、Basalt、llama.cpp 和模型权重。
@@ -40,6 +65,8 @@ LAUNCHER.md、DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
   LoRA 与高级引擎参数，查看日志、服务状态和恢复上次后端。
 - **可选 API 认证**：可在 WebUI 勾选“关闭 API 验证”，也可输入/粘贴 12 位 Key
   或一键生成。状态接口不会泄露已保存 Key 的明文。
+- **权重路径与预约订单**：可为六类权重手动输入或选择目录/文件，并为任意方案
+  （包括尚未安装的方案）生成根目录 `WEIGHT-ORDER.txt`，交给 AI 评估和执行。
 - **性能指示器**：展示 GPU、内存、服务状态与请求性能；聊天测试可记录
   TTFT、prompt/decode 吞吐、端到端耗时、token 数与资源峰值。
 - **环境与部署资料**：说明最小环境、示例机实测组合、推荐目录、环境变量、
@@ -105,7 +132,7 @@ OpenAI API  http://127.0.0.1:8890/v1
 
 ```text
 Qwen4-35B-ME-Launcher/
-  README.md / LICENSE.md
+  README.md / AGENTS.md / LICENSE.md
   Qwen4-35B-ME-Launcher.cmd   <- 启动入口
   config/                     <- VERSION
   docs/                       <- 部署、安全、发布与参数文档
@@ -126,6 +153,7 @@ Qwen4-35B-ME-Launcher/
 | [docs/BRANCH-REVIEW.md](./docs/BRANCH-REVIEW.md) | 低显存经验的审阅、合并与舍弃记录 |
 | [docs/RELEASE.md](./docs/RELEASE.md) | 发布包边界、构建与 GitHub Release 流程 |
 | [docs/SECURITY.md](./docs/SECURITY.md) | 本机安全边界、API Key 与漏洞报告方式 |
+| [docs/AI-WEIGHT-ORDER.md](./docs/AI-WEIGHT-ORDER.md) | 权重订单格式、路径规则与 AI 接管协议 |
 
 ## 安全边界
 

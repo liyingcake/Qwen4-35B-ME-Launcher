@@ -21,6 +21,10 @@ jobs:
         working-directory: webui
         run: npm test
 
+      - name: Validate help terms
+        shell: pwsh
+        run: Get-Content .\webui\public\help\terms.zh-CN.json -Raw | ConvertFrom-Json | Out-Null
+
       - name: Check JavaScript syntax
         shell: pwsh
         run: |

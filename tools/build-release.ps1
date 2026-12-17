@@ -24,7 +24,7 @@ if ($weightFiles.Count) {
   throw "Runtime artifacts or secrets are tracked: $($weightFiles -join ', ')"
 }
 
-$privatePattern = '(^|/)(\.env($|\.)|data/(config|usage)|secrets?/|webui/(settings|state)\.json$|.*\.prev$)'
+$privatePattern = '(^|/)(\.env($|\.)|data/(config|usage)|secrets?/|webui/(settings|state)\.json$|WEIGHT-ORDER\.txt$|.*\.prev$)'
 $privateFiles = @($tracked | Where-Object { $_ -match $privatePattern })
 if ($privateFiles.Count) {
   throw "Private or mutable files are tracked: $($privateFiles -join ', ')"

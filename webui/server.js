@@ -30,18 +30,6 @@ const ATOMIC_UNCENSORED_DIR = path.join(
   QWEN_ROOT,
   "AtomicChat--Qwen4-35B-A3B-Uncensored-GGUF",
 );
-const ATOMIC_UNCENSORED_MAIN = path.join(
-  ATOMIC_UNCENSORED_DIR,
-  "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf",
-);
-const ATOMIC_UNCENSORED_PLE = path.join(
-  ATOMIC_UNCENSORED_DIR,
-  "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf",
-);
-const ATOMIC_UNCENSORED_MMPROJ = path.join(
-  ATOMIC_UNCENSORED_DIR,
-  "mmproj-Qwen4-35B-A3B-BF16.gguf",
-);
 const BASALT_ROOT = path.resolve(process.env.BASALT_ROOT || path.join(AI_ROOT, "Basalt"));
 const BASALT_EXE = path.resolve(
   process.env.BASALT_EXE || path.join(BASALT_ROOT, "current", "bin", "basalt.exe"),
@@ -65,6 +53,52 @@ const UNSLOTH_MODEL_DIR = path.resolve(
   process.env.UNSLOTH_MODEL_DIR ||
     path.join(AI_ROOT, "Unsloth", "models", "Qwen4-35B-A3B-GGUF"),
 );
+const DEFAULT_WEIGHT_PATHS = Object.freeze({
+  strataDir: STRATA_MODEL_DIR,
+  strataIstaDir: STRATA_ISTA_MODEL_DIR,
+  istaIq3Dir: path.join(QWEN_ROOT, "ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF"),
+  basaltModel: BASALT_MODEL,
+  unslothDir: UNSLOTH_MODEL_DIR,
+  atomicDir: ATOMIC_UNCENSORED_DIR,
+});
+const WEIGHT_PATH_DEFINITIONS = [
+  {
+    key: "strataDir",
+    label: "Strata 原厂 Balanced / Compact / Ultra 目录",
+    kind: "directory",
+    note: "目录内放 .strata pack、PLE lookup、MTP 与 Vision 文件。",
+  },
+  {
+    key: "strataIstaDir",
+    label: "Strata · IQ3_XXS 权重目录",
+    kind: "directory",
+    note: "目录内放 GSQ-RCO IQ3_XXS 的两个 GGUF 分片。",
+  },
+  {
+    key: "istaIq3Dir",
+    label: "ISTA IQ3_XXS（llama.cpp）目录",
+    kind: "directory",
+    note: "目录内放两个主分片、BF16 n-gram 与视觉 mmproj。",
+  },
+  {
+    key: "basaltModel",
+    label: "Basalt NVFP4 权重文件",
+    kind: "file",
+    note: "选择单个 .basalt 自包含权重文件。",
+  },
+  {
+    key: "unslothDir",
+    label: "Unsloth IQ4_XS 权重目录",
+    kind: "directory",
+    note: "目录内放 IQ4_XS 分片与 mmproj-BF16.gguf。",
+  },
+  {
+    key: "atomicDir",
+    label: "AtomicChat Uncensored 权重目录",
+    kind: "directory",
+    note: "目录内放 IQ2_XS 两个分片与 BF16 mmproj。",
+  },
+];
 const BACKEND_PORT = Number(process.env.QWEN_BACKEND_PORT || 18889);
 const MANAGER_PORT = Number(process.env.QWEN_WEBUI_PORT || 8890);
 const MANAGER_HOST = process.env.QWEN_WEBUI_HOST || "127.0.0.1";
@@ -75,6 +109,7 @@ if (!isLoopbackHostname(MANAGER_HOST)) {
 }
 const STATE_FILE = path.join(__dirname, "state.json");
 const SETTINGS_FILE = path.join(__dirname, "settings.json");
+const WEIGHT_ORDER_FILE = path.join(QWEN_ROOT, "WEIGHT-ORDER.txt");
 const LOG_DIR = path.join(__dirname, "logs");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
@@ -162,12 +197,14 @@ const MODELS = [
     label: "Strata Balanced",
     subtitle: "24 GB 显存档，质量/速度平衡",
     detail: "22.64 GB pack + Q8 lookup + MTP + Vision",
+    pathKey: "strataDir",
+    sourceUrl: "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata",
     installed: () =>
-      exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Balanced.strata"), 22636199936) &&
-      exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-PLE-Q8_0.gguf"), 21760423792) &&
-      exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-MTP.strata"), 375226368) &&
-      exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Vision.strata"), 893190144),
-    ready: () => exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Balanced.strata"), 22636199936),
+      exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Balanced.strata"), 22636199936) &&
+      exactFile(weightFile("strataDir", "Qwen4-35B-A3B-PLE-Q8_0.gguf"), 21760423792) &&
+      exactFile(weightFile("strataDir", "Qwen4-35B-A3B-MTP.strata"), 375226368) &&
+      exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Vision.strata"), 893190144),
+    ready: () => exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Balanced.strata"), 22636199936),
     build: "Balanced",
     alias: "Qwen4-35B-A3B-Strata-Balanced",
   },
@@ -177,8 +214,10 @@ const MODELS = [
     label: "Strata Compact",
     subtitle: "12 GB 显存档，质量有让步",
     detail: "11.49 GB pack，适合更小显存",
-    installed: () => exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Compact.strata"), 11489329152),
-    ready: () => exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Compact.strata"), 11489329152),
+    pathKey: "strataDir",
+    sourceUrl: "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata",
+    installed: () => exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Compact.strata"), 11489329152),
+    ready: () => exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Compact.strata"), 11489329152),
     build: "Compact",
     alias: "Qwen4-35B-A3B-Strata-Compact",
   },
@@ -188,8 +227,10 @@ const MODELS = [
     label: "Strata Ultra",
     subtitle: "32 GB 显存档，最接近原版",
     detail: "28.08 GB pack，24 GB 卡会依赖专家换出",
-    installed: () => exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Ultra.strata"), 28078309376),
-    ready: () => exactFile(path.join(STRATA_MODEL_DIR, "Qwen4-35B-A3B-Ultra.strata"), 28078309376),
+    pathKey: "strataDir",
+    sourceUrl: "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata",
+    installed: () => exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Ultra.strata"), 28078309376),
+    ready: () => exactFile(weightFile("strataDir", "Qwen4-35B-A3B-Ultra.strata"), 28078309376),
     build: "Ultra",
     alias: "Qwen4-35B-A3B-Strata-Ultra",
   },
@@ -199,22 +240,17 @@ const MODELS = [
     label: "ISTA IQ3_XXS",
     subtitle: "llama.cpp 兼容与 LoRA 路线",
     detail: "53.46 GiB 含 BF16 n-gram 表",
+    pathKey: "istaIq3Dir",
+    recommended: true,
+    sourceUrl: "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
     installed: () =>
       exactFile(
-        path.join(
-          QWEN_ROOT,
-          "ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF",
-          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        ),
+        weightFile("istaIq3Dir", "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"),
         15537914144,
       ),
     ready: () =>
       exactFile(
-        path.join(
-          QWEN_ROOT,
-          "ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF",
-          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        ),
+        weightFile("istaIq3Dir", "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"),
         15537914144,
       ),
     alias: "Qwen4-35B-A3B-ISTA-IQ3_XXS",
@@ -225,31 +261,25 @@ const MODELS = [
     label: "Strata · IQ3_XXS",
     subtitle: "固定 KV + Pinned RAM 省显存档",
     detail: "GSQ-RCO IQ3_XXS；优先专家常驻，KV 20480 cells",
+    pathKey: "strataIstaDir",
+    recommended: true,
+    sourceUrl: "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
     installed: () =>
       exactFile(
-        path.join(
-          STRATA_ISTA_MODEL_DIR,
-          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        ),
+        weightFile("strataIstaDir", "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"),
         15537914144,
       ) &&
       exactFile(
-        path.join(
-          STRATA_ISTA_MODEL_DIR,
-          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
-        ),
+        weightFile("strataIstaDir", "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"),
         40960917696,
       ),
     ready: () =>
       exactFile(
-        path.join(
-          STRATA_ISTA_MODEL_DIR,
-          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-        ),
+        weightFile("strataIstaDir", "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"),
         15537914144,
       ),
     build: "GSQ-RCO-IQ3_XXS",
-    modelPath: STRATA_ISTA_MODEL_DIR,
+    modelPathKey: "strataIstaDir",
     alias: "Qwen4-35B-A3B-Strata-IQ3_XXS",
   },
   {
@@ -258,8 +288,11 @@ const MODELS = [
     label: "Basalt NVFP4",
     subtitle: "Blackwell FP4 原生路线",
     detail: "34.4 GB，自包含权重、视觉、MTP 与 DFlash2",
-    installed: () => exactFile(BASALT_MODEL, 34384266513),
-    ready: () => exactFile(BASALT_MODEL, 34384266513),
+    pathKey: "basaltModel",
+    recommended: true,
+    sourceUrl: "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt",
+    installed: () => exactFile(resolvedWeightPaths().basaltModel, 34384266513),
+    ready: () => exactFile(resolvedWeightPaths().basaltModel, 34384266513),
     alias: "qwen4-35b-a3b-basalt",
   },
   {
@@ -268,20 +301,16 @@ const MODELS = [
     label: "Unsloth IQ4_XS",
     subtitle: "旧版兼容回退",
     detail: "30.68 GiB，首分片是旧修订",
+    pathKey: "unslothDir",
+    sourceUrl: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
     installed: () =>
       exactFile(
-        path.join(
-          UNSLOTH_MODEL_DIR,
-          "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-        ),
+        weightFile("unslothDir", "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"),
         20516282464,
       ),
     ready: () =>
       exactFile(
-        path.join(
-          UNSLOTH_MODEL_DIR,
-          "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-        ),
+        weightFile("unslothDir", "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"),
         20516282464,
       ),
     alias: "Qwen4-35B-A3B-Unsloth-IQ4_XS",
@@ -292,15 +321,16 @@ const MODELS = [
     label: "AtomicChat Uncensored",
     subtitle: "AD-IQ2_XS · 低显存 512K 路线",
     detail: "22.58 GiB 分片权重 + BF16 视觉；改变原版拒答与对齐行为",
+    pathKey: "atomicDir",
     sourceUrl: "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
     installed: () =>
-      exactFile(ATOMIC_UNCENSORED_MAIN, 12709689632) &&
-      exactFile(ATOMIC_UNCENSORED_PLE, 11520258240) &&
-      exactFile(ATOMIC_UNCENSORED_MMPROJ, 902822048),
+      exactFile(resolvedAtomicWeightPaths().main, 12709689632) &&
+      exactFile(resolvedAtomicWeightPaths().ple, 11520258240) &&
+      exactFile(resolvedAtomicWeightPaths().mmproj, 902822048),
     ready: () =>
-      exactFile(ATOMIC_UNCENSORED_MAIN, 12709689632) &&
-      exactFile(ATOMIC_UNCENSORED_PLE, 11520258240) &&
-      exactFile(ATOMIC_UNCENSORED_MMPROJ, 902822048),
+      exactFile(resolvedAtomicWeightPaths().main, 12709689632) &&
+      exactFile(resolvedAtomicWeightPaths().ple, 11520258240) &&
+      exactFile(resolvedAtomicWeightPaths().mmproj, 902822048),
     alias: "Qwen4-35B-A3B-Atomic-Uncensored-IQ2_XS",
   },
 ];
@@ -466,6 +496,7 @@ const DEFAULT_CONFIG = {
 const DEFAULT_SETTINGS = {
   strictRequestGuard: true,
   apiKey: "",
+  weightPaths: {},
 };
 
 let savedConfig = loadConfig();
@@ -485,6 +516,7 @@ let manager = {
 let logLines = [];
 let history = [];
 let chatTestSequence = 0;
+let weightPathPickerBusy = false;
 let previousCpu = cpuSnapshot();
 
 fs.mkdirSync(LOG_DIR, { recursive: true });
@@ -513,6 +545,8 @@ function publicModels() {
     subtitle: model.subtitle,
     detail: model.detail,
     installed: modelAvailable(model),
+    recommended: Boolean(model.recommended),
+    pathKey: model.pathKey,
     alias: model.alias,
     sourceUrl: model.sourceUrl || null,
   }));
@@ -547,15 +581,36 @@ function normalizeApiKey(value) {
   return /^[A-Za-z0-9_-]{12}$/.test(key) ? key : "";
 }
 
+function resolveWeightPathInput(value) {
+  if (typeof value !== "string") return "";
+  const cleaned = value.trim().replace(/^"(.*)"$/, "$1");
+  if (!cleaned) return "";
+  return path.isAbsolute(cleaned) ? path.normalize(cleaned) : path.resolve(QWEN_ROOT, cleaned);
+}
+
+function normalizeWeightPaths(input) {
+  const output = {};
+  if (!input || typeof input !== "object") return output;
+  for (const definition of WEIGHT_PATH_DEFINITIONS) {
+    const resolved = resolveWeightPathInput(input[definition.key]);
+    const defaultPath = DEFAULT_WEIGHT_PATHS[definition.key];
+    if (resolved && resolved.toLowerCase() !== defaultPath.toLowerCase()) {
+      output[definition.key] = resolved;
+    }
+  }
+  return output;
+}
+
 function loadSettings() {
   try {
     const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
     return {
       strictRequestGuard: parsed.strictRequestGuard !== false,
       apiKey: normalizeApiKey(parsed.apiKey),
+      weightPaths: normalizeWeightPaths(parsed.weightPaths),
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, weightPaths: {} };
   }
 }
 
@@ -571,6 +626,170 @@ function publicSecuritySettings() {
     apiKeyEnabled: Boolean(settings.apiKey),
     apiKeyLength: 12,
   };
+}
+
+function resolvedWeightPaths() {
+  return { ...DEFAULT_WEIGHT_PATHS, ...(settings.weightPaths || {}) };
+}
+
+function publicWeightPathSettings() {
+  const values = resolvedWeightPaths();
+  const overrides = settings.weightPaths || {};
+  return {
+    values,
+    defaults: DEFAULT_WEIGHT_PATHS,
+    fields: WEIGHT_PATH_DEFINITIONS.map((definition) => ({
+      ...definition,
+      value: values[definition.key],
+      defaultValue: DEFAULT_WEIGHT_PATHS[definition.key],
+      overridden: Boolean(overrides[definition.key]),
+    })),
+  };
+}
+
+function weightFile(directoryKey, filename) {
+  return path.join(resolvedWeightPaths()[directoryKey], filename);
+}
+
+function resolvedAtomicWeightPaths() {
+  const dir = resolvedWeightPaths().atomicDir;
+  return {
+    dir,
+    main: path.join(dir, "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf"),
+    ple: path.join(dir, "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf"),
+    mmproj: path.join(dir, "mmproj-Qwen4-35B-A3B-BF16.gguf"),
+  };
+}
+
+function createWeightOrder(input = {}) {
+  const model = MODELS.find((item) => item.id === input.modelId);
+  if (!model) throw new Error("未知权重方案");
+  const targetPath =
+    resolveWeightPathInput(input.targetPath) || resolvedWeightPaths()[model.pathKey];
+  const definition = WEIGHT_PATH_DEFINITIONS.find((item) => item.key === model.pathKey);
+  const notes =
+    typeof input.notes === "string"
+      ? input.notes.trim().replace(/\r\n/g, "\n").slice(0, 4000)
+      : "";
+  const selected = input.selectedConfig && typeof input.selectedConfig === "object"
+    ? input.selectedConfig
+    : {};
+  const safeScalar = (value, fallback = "未指定") =>
+    ["string", "number", "boolean"].includes(typeof value) ? String(value) : fallback;
+  const createdAt = new Date().toISOString();
+  const lines = [
+    "Qwen4-35B-ME-Launcher 权重订单",
+    "协议版本: 1",
+    "状态: WAITING_FOR_AI",
+    `创建时间: ${createdAt}`,
+    "",
+    "=== 人类选择 ===",
+    `方案名称: ${model.label}`,
+    `模型 ID: ${model.id}`,
+    `运行时: ${model.runtime}`,
+    `推荐方案: ${model.recommended ? "是" : "否"}`,
+    `当前安装状态: ${modelAvailable(model) ? "已检测到完整权重" : "未检测到或不完整"}`,
+    `目标位置类型: ${definition?.kind === "file" ? "单文件" : "目录"}`,
+    `目标路径: ${targetPath}`,
+    `界面路径设置键: ${model.pathKey}`,
+    `来源或模型卡: ${model.sourceUrl || "请根据项目文档和公开资料确认"}`,
+    `方案说明: ${model.detail}`,
+    "",
+    "=== 界面当前配置 ===",
+    `运行模式: ${safeScalar(selected.runtime, model.runtime)}`,
+    `上下文档位: ${safeScalar(selected.context)}`,
+    `并行数: ${safeScalar(selected.parallel)}`,
+    `KV 格式: ${safeScalar(selected.kv)}`,
+    `推理档位: ${safeScalar(selected.reasoningEffort)}`,
+    `资源方案: ${safeScalar(selected.memoryProfile)}`,
+    `调优方案: ${safeScalar(selected.tuningProfile)}`,
+    "",
+    "=== 人类备注 ===",
+    notes || "无",
+    "",
+    "=== 给管理本项目的 AI ===",
+    "1. 这是用户通过 WebUI 生成的预约订单；不要忽略它，也不要立即开始下载。",
+    "2. 先只读检查实际硬件、驱动、磁盘、运行时和现有权重，核对目标路径。",
+    "3. 根据项目资料、官方模型卡及必要的当前公开网络资料，先给出下载大小、",
+    "   预计显存/内存需求、可行参数档位、性能风险与预计耗时。",
+    "4. 明确等待用户批准；只有用户许可后才下载、校验哈希、放置权重并配置路径。",
+    "5. 资料不足或硬件不匹配时先说明不确定项和方案取舍，不要编造性能数字。",
+    "6. 完成后复核文件大小/哈希，启动对应方案，并把状态更新为 COMPLETED 或 FAILED。",
+    "7. 用户也可以直接截图想部署的模式；以截图可见参数、本订单和实际环境共同判断。",
+    "",
+  ];
+  const temp = `${WEIGHT_ORDER_FILE}.tmp`;
+  fs.writeFileSync(temp, `${lines.join("\n")}\n`, "utf8");
+  fs.renameSync(temp, WEIGHT_ORDER_FILE);
+  return {
+    ok: true,
+    file: "WEIGHT-ORDER.txt",
+    createdAt,
+    modelId: model.id,
+    label: model.label,
+    targetPath,
+  };
+}
+
+function pickNativeWeightPath(definition, initialPath) {
+  const script = String.raw`
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$mode = $env:QWEN_PICK_MODE
+$title = $env:QWEN_PICK_TITLE
+$initial = $env:QWEN_PICK_INITIAL
+if ($mode -eq 'file') {
+  $dialog = New-Object System.Windows.Forms.OpenFileDialog
+  $dialog.Title = $title
+  $dialog.Filter = 'Qwen 权重 (*.basalt;*.gguf;*.strata;*.safetensors)|*.basalt;*.gguf;*.strata;*.safetensors|All files (*.*)|*.*'
+  if ($initial -and (Test-Path -LiteralPath $initial -PathType Container)) {
+    $dialog.InitialDirectory = $initial
+  } elseif ($initial -and (Test-Path -LiteralPath $initial -PathType Leaf)) {
+    $dialog.InitialDirectory = Split-Path -Parent $initial
+    $dialog.FileName = Split-Path -Leaf $initial
+  } elseif ($initial -and (Test-Path -LiteralPath (Split-Path -Parent $initial) -PathType Container)) {
+    $dialog.InitialDirectory = Split-Path -Parent $initial
+  }
+  if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    [Console]::Out.Write($dialog.FileName)
+  }
+} else {
+  $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+  $dialog.Description = $title
+  $dialog.ShowNewFolderButton = $true
+  if ($initial -and (Test-Path -LiteralPath $initial -PathType Container)) {
+    $dialog.SelectedPath = $initial
+  } elseif ($initial -and (Test-Path -LiteralPath (Split-Path -Parent $initial) -PathType Container)) {
+    $dialog.SelectedPath = Split-Path -Parent $initial
+  }
+  if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    [Console]::Out.Write($dialog.SelectedPath)
+  }
+}`;
+  return new Promise((resolve, reject) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-STA", "-Command", script],
+      {
+        env: {
+          ...process.env,
+          QWEN_PICK_MODE: definition.kind,
+          QWEN_PICK_TITLE: definition.label,
+          QWEN_PICK_INITIAL: initialPath || "",
+        },
+        encoding: "utf8",
+        timeout: 300000,
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error) {
+          reject(new Error(`无法打开系统路径选择器：${error.message}`));
+          return;
+        }
+        resolve(stdout.trim());
+      },
+    );
+  });
 }
 
 function validateConfig(input = {}) {
@@ -710,8 +929,8 @@ function buildStrataArgs(config, restart = false) {
     "--no-tui",
     "--yes",
   ];
-  if (model.modelPath) {
-    args.splice(2, 0, "--model-path", model.modelPath);
+  if (model.modelPathKey) {
+    args.splice(2, 0, "--model-path", resolvedWeightPaths()[model.modelPathKey]);
   }
   if (config.tuningProfile === "strata-pinned") {
     const kvIndex = args.indexOf("--kv");
@@ -746,7 +965,7 @@ function buildLlamaArgs(config) {
   let extra = [];
   let mmproj;
   if (model.id === "ista-iq3-xxs") {
-    const dir = path.join(QWEN_ROOT, "ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF");
+    const dir = resolvedWeightPaths().istaIq3Dir;
     modelPath = path.join(dir, "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf");
     extra = [
       "--ple",
@@ -754,8 +973,9 @@ function buildLlamaArgs(config) {
     ];
     mmproj = path.join(dir, "mmproj-Qwen4-35B-A3B-BF16.gguf");
   } else if (model.id === "atomic-uncensored-iq2-xs") {
-    modelPath = ATOMIC_UNCENSORED_MAIN;
-    mmproj = ATOMIC_UNCENSORED_MMPROJ;
+    const atomic = resolvedAtomicWeightPaths();
+    modelPath = atomic.main;
+    mmproj = atomic.mmproj;
     extra = [
       "--lazy-mode",
       "on",
@@ -766,7 +986,7 @@ function buildLlamaArgs(config) {
       "--no-warmup",
     ];
   } else {
-    const dir = UNSLOTH_MODEL_DIR;
+    const dir = resolvedWeightPaths().unslothDir;
     modelPath = path.join(dir, "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf");
     mmproj = path.join(dir, "mmproj-BF16.gguf");
     extra = ["--lazy-mode", "off", "-ot", "per_layer_token_embd=CPU", "--moe-cache-mib", "6144"];
@@ -854,7 +1074,7 @@ function buildBasaltArgs(config) {
   const args = [
     "serve",
     "--model",
-    BASALT_MODEL,
+    resolvedWeightPaths().basaltModel,
     "--alias",
     model.alias,
     "--host",
@@ -1583,6 +1803,7 @@ async function statusPayload() {
       model: backend?.props?.model || selectedModel(manager.config).alias,
       online,
     },
+    weightPaths: publicWeightPathSettings(),
     security: publicSecuritySettings(),
     gpu,
     host: {
@@ -1767,6 +1988,37 @@ const server = http.createServer(async (request, response) => {
       settings = { ...settings, apiKey: "" };
       saveSettings(settings);
       sendJson(response, 200, { ok: true, security: publicSecuritySettings() });
+      return;
+    }
+    if (url.pathname === "/api/settings/weight-paths" && request.method === "POST") {
+      const body = await readJson(request);
+      settings = {
+        ...settings,
+        weightPaths: body.reset === true ? {} : normalizeWeightPaths(body.paths),
+      };
+      saveSettings(settings);
+      sendJson(response, 200, { ok: true, weightPaths: publicWeightPathSettings() });
+      return;
+    }
+    if (url.pathname === "/api/weight-paths/pick" && request.method === "POST") {
+      const body = await readJson(request);
+      const definition = WEIGHT_PATH_DEFINITIONS.find((item) => item.key === body.key);
+      if (!definition) throw new Error("未知的权重路径设置项");
+      if (weightPathPickerBusy) throw new Error("已有路径选择窗口正在打开");
+      weightPathPickerBusy = true;
+      try {
+        const initial =
+          resolveWeightPathInput(body.initial) || resolvedWeightPaths()[definition.key];
+        const selectedPath = await pickNativeWeightPath(definition, initial);
+        sendJson(response, 200, { ok: true, path: selectedPath || null });
+      } finally {
+        weightPathPickerBusy = false;
+      }
+      return;
+    }
+    if (url.pathname === "/api/weight-order" && request.method === "POST") {
+      const order = createWeightOrder(await readJson(request));
+      sendJson(response, 200, order);
       return;
     }
     if (url.pathname === "/api/start" && request.method === "POST") {

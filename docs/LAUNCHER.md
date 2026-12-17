@@ -78,7 +78,9 @@ Strata 仍要求对应的 CUDA/引擎包，模型文件本身也必须完整复�
 
 WebUI 的独立安全设置保存在 `webui/settings.json`：`strictRequestGuard` 控制是否
 严格拒绝跨站与异常 Host/Origin，`apiKey` 为空表示无需 API Key，非空时用于保护
-模型代理入口。该文件属于本机运行状态，不会进入 Git 或发布归档。
+模型代理入口；`weightPaths` 保存六类权重目录/文件的绝对路径覆盖。该文件属于
+本机运行状态，不会进入 Git 或发布归档。权重路径、预约订单与 AI 接管顺序见
+[AI-WEIGHT-ORDER.md](./AI-WEIGHT-ORDER.md)。
 
 API 请求中的 `model`、`max_tokens`、`temperature` 等字段由客户端传入；
 WebUI 只在启动时设置引擎默认值。命令行参数优先级高于配置和默认值。

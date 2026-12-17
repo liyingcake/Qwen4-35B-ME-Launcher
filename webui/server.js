@@ -1754,6 +1754,15 @@ const server = http.createServer(async (request, response) => {
       });
       return;
     }
+    if (url.pathname === "/api/settings/api-key/set" && request.method === "POST") {
+      const body = await readJson(request);
+      const apiKey = normalizeApiKey(body.apiKey);
+      if (!apiKey) throw new Error("API Key 必须是 12 位字母、数字、下划线或连字符");
+      settings = { ...settings, apiKey };
+      saveSettings(settings);
+      sendJson(response, 200, { ok: true, security: publicSecuritySettings() });
+      return;
+    }
     if (url.pathname === "/api/settings/api-key/clear" && request.method === "POST") {
       settings = { ...settings, apiKey: "" };
       saveSettings(settings);

@@ -577,17 +577,22 @@
                 </label>
                 <div id="strict-request-guard-hint" class="hint"></div>
               </div>
-              <div class="metric-label section-gap">可选 API Key（12 位）</div>
-              <div class="endpoint">
-                <span id="api-key-value">无需 API Key</span>
-                <button class="copy" id="copy-api-key" title="复制 API Key" disabled>复制</button>
+              <div class="section-gap">
+                <label class="toggle" title="勾选后 /v1 与后端兼容接口不再要求 API Key">
+                  <input type="checkbox" id="disable-api-auth" checked>
+                  <span>关闭 API 验证（无需 Key）</span>
+                </label>
               </div>
+              <label class="metric-label section-gap" for="api-key-input">API Key（12 位，可直接输入或粘贴）</label>
+              <input id="api-key-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="输入 12 位 Key，或点击下方生成">
               <div id="api-key-hint" class="hint">
-                留空即无需认证；生成后客户端使用 Authorization: Bearer &lt;key&gt; 或 X-API-Key。
+                开启验证后，客户端使用 Authorization: Bearer &lt;key&gt; 或 X-API-Key。
               </div>
               <div class="actions">
-                <button id="generate-api-key" class="btn small">生成 12 位 API Key</button>
-                <button id="clear-api-key" class="btn ghost small">无需 API Key</button>
+                <button id="generate-api-key" class="btn small">生成 12 位并启用</button>
+                <button id="save-api-key" class="btn small">保存输入并启用</button>
+                <button id="copy-api-key" class="btn ghost small">复制输入框 Key</button>
+                <button id="clear-api-key" class="btn ghost small">清除 Key 并关闭验证</button>
               </div>
             </div>
             <div class="command" id="command">尚未启动。配置变化只会影响下一次启动或重启。</div>
@@ -650,8 +655,8 @@
       "refresh-rate",
       "vram-meter","gpu-util","util-meter","decode-rate","request-count","ram-free",
       "cpu-load","provider-url","provider-model","copy-url","copy-model","command",
-      "strict-request-guard","strict-request-guard-hint","api-key-value","copy-api-key",
-      "api-key-hint","generate-api-key","clear-api-key",
+      "strict-request-guard","strict-request-guard-hint","disable-api-auth","api-key-input",
+      "copy-api-key","save-api-key","api-key-hint","generate-api-key","clear-api-key",
       "toggle-log","logs","toast","gpu-chart","chat-status","quick-self","quick-benchmark",
       "custom-add","custom-tests","bench-progress","chat-stream","chat-input",
       "test-max-tokens","chat-send","chat-stop","chat-clear","test-wall","test-ttft",
@@ -664,7 +669,6 @@
     const DRAFT_STORAGE_KEY = "qwen4-35b-me-launcher-draft";
     const LEGACY_DRAFT_STORAGE_KEY = "qwen4-control-draft";
     let serverState = null;
-    let revealedApiKey = "";
     let draft = JSON.parse(
       localStorage.getItem(DRAFT_STORAGE_KEY) ||
         localStorage.getItem(LEGACY_DRAFT_STORAGE_KEY) ||
@@ -1476,16 +1480,22 @@
       el["strict-request-guard-hint"].textContent = security.strictRequestGuard
         ? "已开启：只接受本机同源页面；跨站、异常 Host 和端口不匹配的请求会被拒绝。"
         : "已关闭：仍只接受回环连接，但允许自有本地路由使用其他 Host、Origin 或端口。";
-      el["api-key-value"].textContent = security.apiKeyEnabled
-        ? revealedApiKey || "已启用（隐藏）"
-        : "无需 API Key";
-      el["copy-api-key"].disabled = !revealedApiKey;
-      el["clear-api-key"].disabled = !security.apiKeyEnabled;
+      el["disable-api-auth"].checked = !security.apiKeyEnabled;
+      el["api-key-input"].placeholder = security.apiKeyEnabled
+        ? "已启用（隐藏）；输入或生成新 Key 可替换"
+        : "输入 12 位 Key，或点击下方生成";
       el["api-key-hint"].textContent = security.apiKeyEnabled
-        ? revealedApiKey
-          ? "已生成 12 位 API Key。刷新或关闭页面后不会再次显示，请现在复制保存。"
-          : "API Key 已启用并保存在本机。为安全起见旧值不会回显，可重新生成新值。"
-        : "当前无需 API Key；点击生成后，/v1 与后端兼容接口将要求认证。";
+        ? "API 验证已开启。旧 Key 不回显；输入框里的新值可复制，点击“保存输入并启用”才会替换旧值。"
+        : "API 验证已关闭，当前无需 Key。可直接输入/粘贴 12 位 Key 后启用，或生成随机 Key。";
+      updateApiKeyInputControls();
+    }
+
+    function updateApiKeyInputControls() {
+      const value = el["api-key-input"].value.trim();
+      const valid = /^[A-Za-z0-9_-]{12}$/.test(value);
+      el["copy-api-key"].disabled = !value;
+      el["save-api-key"].disabled = !valid;
+      el["clear-api-key"].disabled = !serverState?.security?.apiKeyEnabled && !value;
     }
 
     async function runBenchmark() {
@@ -1864,29 +1874,80 @@
     el["generate-api-key"].addEventListener("click", async () => {
       try {
         const result = await api("/api/settings/api-key/generate", { method: "POST", body: "{}" });
-        revealedApiKey = result.apiKey;
+        el["api-key-input"].value = result.apiKey;
         serverState.security = result.security;
         renderSecuritySettings();
-        toast("已生成 12 位 API Key，请复制保存");
+        toast("已生成并启用 12 位 API Key，请现在复制保存");
+      } catch (error) { toast(error.message); }
+    });
+    el["save-api-key"].addEventListener("click", async () => {
+      const apiKey = el["api-key-input"].value.trim();
+      if (!/^[A-Za-z0-9_-]{12}$/.test(apiKey)) {
+        toast("API Key 必须是 12 位字母、数字、下划线或连字符");
+        return;
+      }
+      try {
+        const result = await api("/api/settings/api-key/set", {
+          method: "POST",
+          body: JSON.stringify({ apiKey }),
+        });
+        el["api-key-input"].value = apiKey;
+        serverState.security = result.security;
+        renderSecuritySettings();
+        toast("已保存输入框中的 API Key 并启用验证");
       } catch (error) { toast(error.message); }
     });
     el["clear-api-key"].addEventListener("click", async () => {
       try {
         const result = await api("/api/settings/api-key/clear", { method: "POST", body: "{}" });
-        revealedApiKey = "";
+        el["api-key-input"].value = "";
         serverState.security = result.security;
         renderSecuritySettings();
         toast("已切换为无需 API Key");
       } catch (error) { toast(error.message); }
     });
+    el["disable-api-auth"].addEventListener("change", async (event) => {
+      const disableRequested = event.target.checked;
+      try {
+        let result;
+        if (disableRequested) {
+          result = await api("/api/settings/api-key/clear", { method: "POST", body: "{}" });
+          el["api-key-input"].value = "";
+          toast("已关闭 API 验证，当前无需 Key");
+        } else {
+          const entered = el["api-key-input"].value.trim();
+          if (entered) {
+            if (!/^[A-Za-z0-9_-]{12}$/.test(entered)) {
+              throw new Error("API Key 必须是 12 位字母、数字、下划线或连字符");
+            }
+            result = await api("/api/settings/api-key/set", {
+              method: "POST",
+              body: JSON.stringify({ apiKey: entered }),
+            });
+            toast("已启用输入框中的 API Key 验证");
+          } else {
+            result = await api("/api/settings/api-key/generate", { method: "POST", body: "{}" });
+            el["api-key-input"].value = result.apiKey;
+            toast("已自动生成并启用 12 位 API Key");
+          }
+        }
+        serverState.security = result.security;
+        renderSecuritySettings();
+      } catch (error) {
+        event.target.checked = !disableRequested;
+        toast(error.message);
+      }
+    });
     el["copy-api-key"].addEventListener("click", async () => {
-      if (!revealedApiKey) {
-        toast("为安全起见旧 Key 不回显，请重新生成后复制");
+      const apiKey = el["api-key-input"].value.trim();
+      if (!apiKey) {
+        toast("输入框为空；旧 Key 不会回显，可重新输入或生成");
         return;
       }
-      await navigator.clipboard.writeText(revealedApiKey);
+      await navigator.clipboard.writeText(apiKey);
       toast("API Key 已复制");
     });
+    el["api-key-input"].addEventListener("input", updateApiKeyInputControls);
     el["copy-url"].addEventListener("click", async () => {
       await navigator.clipboard.writeText(serverState.provider.baseUrl);
       toast("Base URL 已复制");

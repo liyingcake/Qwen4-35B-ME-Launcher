@@ -38,8 +38,8 @@ LAUNCHER.md、DUAL-ENGINE-PROFILES.md、STRATA-TIERS.md 和 RELEASE.md。
   原生 pack 方案统一生成配置并启动；可保存自己的参数预设。
 - **WebUI 控制面**：切换方案、上下文、并行数、KV 格式、推理档位、视觉位置、
   LoRA 与高级引擎参数，查看日志、服务状态和恢复上次后端。
-- **可选 API 认证**：可在 WebUI 一键生成 12 位 API Key，也可保持空值直接使用。
-  Key 只在新生成时回显，状态接口不会泄露明文。
+- **可选 API 认证**：可在 WebUI 勾选“关闭 API 验证”，也可输入/粘贴 12 位 Key
+  或一键生成。状态接口不会泄露已保存 Key 的明文。
 - **性能指示器**：展示 GPU、内存、服务状态与请求性能；聊天测试可记录
   TTFT、prompt/decode 吞吐、端到端耗时、token 数与资源峰值。
 - **环境与部署资料**：说明最小环境、示例机实测组合、推荐目录、环境变量、
@@ -134,7 +134,8 @@ Qwen4-35B-ME-Launcher/
 - 默认开启“严格拒绝跨站与异常 Host”。此时 `/api/*` 还必须来自当前端口下的
   本机同源地址；关闭后仍只允许回环连接，供可信的自有本地路由使用。
 - `/v1` 是给本机客户端使用的 OpenAI 兼容代理。API Key 可留空，也可在 WebUI
-  生成 12 位值；启用后支持 `Authorization: Bearer <key>` 或 `X-API-Key`。
+  输入或生成 12 位值；勾选“关闭 API 验证”即无需认证。启用后支持
+  `Authorization: Bearer <key>` 或 `X-API-Key`。
 - 仓库忽略日志、运行状态、PID、密钥、`.env`、凭据和模型文件。不要把真实令牌
   放进配置、截图、日志或提交历史。
 
@@ -144,7 +145,7 @@ Qwen4-35B-ME-Launcher/
 ## 发布包与版本
 
 `config/VERSION`、`webui/package.json` 和发布清单使用同一版本号（当前
-`0.0.1`）。发布 ZIP 由
+`1.1.2`）。发布 ZIP 由
 `tools/build-release.ps1` 从干净的 Git 提交生成，只含控制面源码和文档。
 模型权重、运行引擎、测试截图、日志、运行配置及凭据不进入归档。
 

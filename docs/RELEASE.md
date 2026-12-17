@@ -1,6 +1,6 @@
 # Qwen4-35B-ME-Launcher 发布流程
 
-当前版本：`0.0.1`
+当前版本：`1.1.2`
 
 ## 发布包边界
 
@@ -70,7 +70,7 @@ git status --short
 git add <逐项确认过的文件>
 git diff --cached --check
 git diff --cached --stat
-git commit -m "release: v0.0.1"
+git commit -m "release: v1.1.2"
 ```
 
 不要使用 `git add -A` 代替发布审查。尤其不要暂存 `.env`、密钥、PID、日志、
@@ -92,8 +92,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 ```text
 dist\
-  Qwen4-35B-ME-Launcher-0.0.1.zip
-  Qwen4-35B-ME-Launcher-0.0.1.zip.sha256.txt
+  Qwen4-35B-ME-Launcher-1.1.2.zip
+  Qwen4-35B-ME-Launcher-1.1.2.zip.sha256.txt
   release-manifest.json
 ```
 
@@ -101,18 +101,18 @@ dist\
 
 ```powershell
 Get-Content .\dist\release-manifest.json -Raw
-Get-FileHash -Algorithm SHA256 .\dist\Qwen4-35B-ME-Launcher-0.0.1.zip
-Get-Content .\dist\Qwen4-35B-ME-Launcher-0.0.1.zip.sha256.txt
+Get-FileHash -Algorithm SHA256 .\dist\Qwen4-35B-ME-Launcher-1.1.2.zip
+Get-Content .\dist\Qwen4-35B-ME-Launcher-1.1.2.zip.sha256.txt
 ```
 
 再次检查 ZIP 内没有权重、日志、状态、密钥或临时文件。若对外修改过已发布的
-0.0.1，应提升 `config/VERSION`、`webui/package.json` 和发布说明中的版本号后重新构建。
+1.1.2，应提升 `config/VERSION`、`webui/package.json` 和发布说明中的版本号后重新构建。
 
 ## 发布到 GitHub
 
 1. 创建 GitHub 仓库并设置 `origin`；推送前再次核对作者、remote 和提交内容。
 2. 推送 `main`，不要顺手推送私人检查点或实验分支。
-3. 创建与版本一致的 `v0.0.1` 标签。
+3. 创建与版本一致的 `v1.1.2` 标签。
 4. 在 GitHub Release 中附加 ZIP、`.sha256.txt` 和
    `release-manifest.json`。`dist\` 被 `.gitignore` 忽略是有意设计，不要为了
    上传附件而把整个构建目录提交进源码。

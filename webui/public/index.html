@@ -335,9 +335,10 @@
             <div id="weight-order-status" class="weight-order-banner">
               想下载或迁移权重？即使当前未安装，也可以点击任意方案下方的“预约下载 / 生成权重订单”。
               系统会在项目根目录生成 <code>WEIGHT-ORDER.txt</code>，让接管的 AI 读取你的选择、先评估大小与性能，再等你批准后下载和配置。
+              AI 安装前还会提醒你选择 C 盘、D 盘、其他盘或当前项目根目录（默认）；已有权重也可交给它确认是否复制或搜索。
             </div>
             <label class="metric-label" for="weight-order-notes">订单备注（可选，会原样写入 WEIGHT-ORDER.txt）</label>
-            <textarea id="weight-order-notes" class="weight-order-notes" placeholder="例如：想用 8G 显存档；优先放到 E:\AI\Models；请先估算大小和速度，等我确认再下载。"></textarea>
+            <textarea id="weight-order-notes" class="weight-order-notes" placeholder="例如：想用 8G 显存档；权重放 D 盘还是当前目录我还没决定；我已经有旧权重，请先帮我找；请先估算再下载。"></textarea>
             <div class="actions weight-recommend-actions">
               <button id="request-ai-recommend" class="btn primary small">我不确定，让 AI 为我推荐</button>
               <span class="hint">生成 AI_RECOMMEND 订单：AI 先比较方案并解释理由，仍要等你批准后才下载。</span>

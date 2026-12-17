@@ -669,7 +669,7 @@ function createWeightOrder(input = {}) {
     : MODELS.find((item) => item.id === input.modelId);
   if (!recommendationRequested && !model) throw new Error("未知权重方案");
   const targetPath = recommendationRequested
-    ? resolveWeightPathInput(input.targetPath) || "由 AI 根据硬件、磁盘空间和现有目录布局推荐"
+    ? resolveWeightPathInput(input.targetPath) || "由 AI 结合 C盘/D盘/其他盘与当前项目根目录（默认）后询问用户确认"
     : resolveWeightPathInput(input.targetPath) || resolvedWeightPaths()[model.pathKey];
   const definition = recommendationRequested
     ? null
@@ -699,6 +699,8 @@ function createWeightOrder(input = {}) {
     `当前安装状态: ${recommendationRequested ? "由 AI 检查现有环境后判断" : modelAvailable(model) ? "已检测到完整权重" : "未检测到或不完整"}`,
     `目标位置类型: ${recommendationRequested ? "由 AI 推荐目录或文件" : definition?.kind === "file" ? "单文件" : "目录"}`,
     `目标路径: ${targetPath}`,
+    "安装位置确认: 尚未确认；AI 必须在下载或复制前提醒人类选择 C盘、D盘、其他盘或当前项目根目录（默认）",
+    "已有权重处理: 先询问人类是否已经下载；经许可后复用、复制或让 AI 搜索候选目录，禁止擅自大量复制、移动或删除",
     `界面路径设置键: ${recommendationRequested ? "待 AI 推荐后配置" : model.pathKey}`,
     `来源或模型卡: ${recommendationRequested ? "请比较项目资料、官方模型卡和必要的当前公开资料" : model.sourceUrl || "请根据项目文档和公开资料确认"}`,
     `方案说明: ${recommendationRequested ? "人类拿不准，请结合真实硬件、已有环境、空间与性能目标推荐" : model.detail}`,
@@ -725,12 +727,15 @@ function createWeightOrder(input = {}) {
       : []),
     "1. 这是用户通过 WebUI 生成的预约订单；不要忽略它，也不要立即开始下载。",
     "2. 先只读检查实际硬件、驱动、磁盘、运行时和现有权重，核对目标路径。",
-    "3. 根据项目资料、官方模型卡及必要的当前公开网络资料，先给出下载大小、",
+    "3. 安装前主动提醒用户选择权重存放位置：C盘、D盘、其他盘，或当前项目根目录（默认）；",
+    "   结合剩余空间、速度和目录习惯给建议，得到确认后再写入。已有权重时先问用户要复用、",
+    "   复制、移动，还是授权 AI 搜索候选位置；未经确认不要大量复制、移动或删除。",
+    "4. 根据项目资料、官方模型卡及必要的当前公开网络资料，先给出下载大小、",
     "   预计显存/内存需求、可行参数档位、性能风险与预计耗时。",
-    "4. 明确等待用户批准；只有用户许可后才下载、校验哈希、放置权重并配置路径。",
-    "5. 资料不足或硬件不匹配时先说明不确定项和方案取舍，不要编造性能数字。",
-    "6. 完成后复核文件大小/哈希，启动对应方案，并把状态更新为 COMPLETED 或 FAILED。",
-    "7. 用户也可以直接截图想部署的模式；以截图可见参数、本订单和实际环境共同判断。",
+    "5. 明确等待用户批准；只有用户许可后才下载、校验哈希、放置权重并配置路径。",
+    "6. 资料不足或硬件不匹配时先说明不确定项和方案取舍，不要编造性能数字。",
+    "7. 完成后复核文件大小/哈希，启动对应方案，并把状态更新为 COMPLETED 或 FAILED。",
+    "8. 用户也可以直接截图想部署的模式；以截图可见参数、本订单和实际环境共同判断。",
     "",
   ];
   const temp = `${WEIGHT_ORDER_FILE}.tmp`;
